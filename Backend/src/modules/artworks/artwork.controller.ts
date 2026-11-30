@@ -7,6 +7,7 @@ import jwt from "jsonwebtoken";
 
 export class ArtworkController extends GenericController<IArtwork> {
   private ArtworkService: artworkService;
+
   constructor(artworkService: artworkService) {
     super(artworkService);
     this.ArtworkService = artworkService;
@@ -23,14 +24,34 @@ export class ArtworkController extends GenericController<IArtwork> {
 
   uploadArtwork = async (req: Request, res: Response) => {
     try {
-      const { id } = jwt.decode(req.headers["authorization"]?.split(" ")[1] as string) as {
-        id: string;
-      };
-      req.body.userID = id;
+      // 1. Kiểm tra Authorization Header an toàn
+      const authHeader = req.headers["authorization"];
+      if (!authHeader) {
+        return res.status(401).json(responseWrapper("error", "Missing Authorization header"));
+      }
+
+      const token = authHeader.split(" ")[1];
+      if (!token) {
+        return res.status(401).json(responseWrapper("error", "Invalid Token format"));
+      }
+
+      // 2. Decode Token & lấy ID người dùng
+      const decoded = jwt.decode(token) as { id?: string; _id?: string };
+      if (!decoded || (!decoded.id && !decoded._id)) {
+        return res.status(401).json(responseWrapper("error", "Invalid or expired token payload"));
+      }
+
+      req.body.userID = decoded.id || decoded._id;
+
+      // 3. Thực hiện Upload Artwork qua Service
       const artwork = await this.ArtworkService.uploadArtwork(req.body);
-      res.json(responseWrapper("success", "Upload successfully", artwork));
-    } catch (error) {
-      res.status(500).json(responseWrapper("error", "Upload failed", error));
+      return res.json(responseWrapper("success", "Upload successfully", artwork));
+    } catch (error: any) {
+      // IN CHI TIẾT LỖI RA TERMINAL BACKEND ĐỂ DỄ TRACKING (Cloudinary/Database)
+      console.error(">>> [Upload Artwork Error]:", error);
+      return res.status(500).json(
+        responseWrapper("error", error?.message || "Upload failed", error)
+      );
     }
   };
 
@@ -44,7 +65,7 @@ export class ArtworkController extends GenericController<IArtwork> {
   };
 
   updateArtwork = async (req: Request, res: Response) => {
-    const { artworkName, description, purchasable, price, tagID } = req.body;
+    const { artworkName, description, purchasable, price, tagID, privacy } = req.body;
     const { id } = req.params;
 
     try {
@@ -55,6 +76,7 @@ export class ArtworkController extends GenericController<IArtwork> {
           purchasable,
           price,
           tagID,
+          privacy,
         },
         id
       );
@@ -73,9 +95,9 @@ export class ArtworkController extends GenericController<IArtwork> {
     try {
       const deleteArtwork = await this.ArtworkService.deleteArtwork(id);
       if (deleteArtwork) {
-        res.json(responseWrapper(true, "Update successfully"));
+        res.json(responseWrapper("success", "Delete successfully"));
       } else {
-        res.json(responseWrapper(false, "Update successfully"));
+        res.json(responseWrapper("error", "Delete failed"));
       }
     } catch (error) {
       res.status(500).json(responseWrapper("error", "Delete failed", error));
@@ -143,7 +165,16 @@ export class ArtworkController extends GenericController<IArtwork> {
   getArtworksByUserId = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { userId } = req.params;
-      const artworks = await this.ArtworkService.getArtworksByUserId(userId);
+      const authHeader = req.headers["authorization"];
+      let viewerId: string | undefined;
+      if (authHeader) {
+        const token = authHeader.split(" ")[1];
+        if (token) {
+          const decoded = jwt.decode(token) as any;
+          viewerId = decoded?.id || decoded?._id;
+        }
+      }
+      const artworks = await this.ArtworkService.getArtworksByUserId(userId, viewerId);
       res.json(responseWrapper("success", "Fetched artworks by user successfully", artworks));
     } catch (error) {
       next(error);

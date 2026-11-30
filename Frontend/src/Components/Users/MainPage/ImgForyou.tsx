@@ -44,7 +44,7 @@ export default function ImgForyou() {
           onMouseEnter={() => setHoveredID(work._id)}
           onMouseLeave={() => setHoveredID(null)}
         >
-          <Link to={`artwork/${work._id}`}>
+          <Link to={`/characters/artwork/${work._id}`}>
             <CardMedia
               component="img"
               style={{

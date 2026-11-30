@@ -23,6 +23,7 @@ import {
 import { Creator } from "../../../Interfaces/UserInterface.ts";
 import { useNavigate } from "react-router-dom";
 import { Artwork } from "../../../Interfaces/ArtworkInterfaces.ts";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import Dialog from "@mui/material/Dialog";
 import { GetCreatorByAccountID } from "../../../API/UserAPI/GET.tsx";
 import { useAuth } from "../../../secure/AuthContext.tsx";
@@ -169,6 +170,7 @@ function UploadArtwork() {
       likes: 0,
       purchasable: false,
       price: 0,
+      privacy: "public",
       imageFile: {
         imageFileFE: "",
         preview: "",
@@ -199,6 +201,7 @@ function UploadArtwork() {
       // const image = blobToBase64(preview, (base64data: any) => {});
       values.imageFile!.imageFileFE = preview || "";
       values.purchasable = priceSwitch;
+      values.privacy = formik.values.privacy || "public";
       values.tagID = values.tagID?.map((tag: any) =>
         typeof tag === "object" ? tag.tagID : tag
       );
@@ -312,6 +315,43 @@ function UploadArtwork() {
                   label="Is Purchasable?"
                 />
                 {handlePriceVisibility()}
+
+                {/* Quyền riêng tư bài viết (Privacy) */}
+                <Box sx={{ mt: 3, pt: 2, borderTop: `1px dashed ${theme.color}40` }}>
+                  <Typography
+                    variant="subtitle2"
+                    sx={{
+                      fontWeight: 700,
+                      mb: 1.5,
+                      color: theme.color,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                    }}
+                  >
+                    <LockOutlinedIcon fontSize="small" />
+                    Quyền riêng tư bài viết
+                  </Typography>
+                  <FormControl fullWidth size="small">
+                    <Select
+                      name="privacy"
+                      value={formik.values.privacy || "public"}
+                      onChange={(e) => formik.setFieldValue("privacy", e.target.value)}
+                      sx={{
+                        color: theme.color,
+                        borderRadius: "8px",
+                        backgroundColor: theme.backgroundColor,
+                        "& .MuiOutlinedInput-notchedOutline": {
+                          borderColor: theme.color,
+                        },
+                      }}
+                    >
+                      <MenuItem value="public">🌐 Công khai (Public - Mọi người)</MenuItem>
+                      <MenuItem value="followers">👥 Chỉ người theo dõi (Followers Only)</MenuItem>
+                      <MenuItem value="private">🔒 Chỉ mình tôi (Private - Riêng tư)</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Box>
               </Box>
             </div>
             <Box className="tagAndpreviewBox">

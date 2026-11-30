@@ -1,70 +1,42 @@
 import React, { useContext } from "react";
-import TextField from "@mui/material/TextField";
-import { makeStyles } from "@mui/styles";
+import TextField, { TextFieldProps } from "@mui/material/TextField";
 import { ThemeContext } from "../Themes/ThemeProvider.tsx";
 
-function CustomizedTextField({ label, ...props })  {
-    const {dark} = useContext(ThemeContext);
-    const classes = useStyles();
-    return (
-      <TextField
-        className={dark ? classes.darkTextField : classes.lightTextField}
-        label={label}
-        {...props}
-      />
-    );
-  }
-  const useStyles = makeStyles(({
-    darkTextField: {
-      '& .MuiInputBase-input': {
-        color: 'white',
+const CustomizedTextField: React.FC<TextFieldProps> = ({ sx, ...props }) => {
+  const { dark } = useContext(ThemeContext);
+
+  const modernStyle = {
+    "& .MuiOutlinedInput-root": {
+      borderRadius: "14px",
+      color: dark ? "#ffffff" : "#1e293b",
+      backgroundColor: dark ? "rgba(255, 255, 255, 0.05)" : "rgba(255, 255, 255, 0.8)",
+      transition: "all 0.25s ease",
+      "& fieldset": {
+        borderColor: dark ? "rgba(255, 255, 255, 0.2)" : "rgba(0, 0, 0, 0.15)",
       },
-      '& .MuiInput-underline:before': {
-        borderBottomColor: '#4CAF50', // Dark Green for coherence
+      "&:hover fieldset": {
+        borderColor: "#00b4db",
       },
-      '& .MuiInput-underline:after': {
-        borderBottomColor: '#FF5722', // Dark Red for coherence
-      },
-      '& .MuiInputLabel-root': {
-        color: '#FF7F3E', // Custom label color in dark mode
-      },
-      '& .MuiOutlinedInput-root': {
-        '& fieldset': {
-          borderColor: '#2196F3', // Steel Blue for coherence
-        },
-        '&:hover fieldset': {
-          borderColor: '#1976D2', // Darker Blue for coherence on hover
-        },
-        '&.Mui-focused fieldset': {
-          borderColor: '#1565C0', // Even darker Blue for coherence on focus
-        },
+      "&.Mui-focused fieldset": {
+        borderColor: "#00b4db",
+        borderWidth: "2px",
+        boxShadow: "0 0 14px rgba(0, 180, 219, 0.35)",
       },
     },
-    lightTextField: {
-      '& .MuiInputBase-input': {
-        color: 'black',
-      },
-      '& .MuiInput-underline:before': {
-        borderBottomColor: '#4CAF50', // Dark Green for coherence
-      },
-      '& .MuiInput-underline:after': {
-        borderBottomColor: '#FF5722', // Dark Red for coherence
-      },
-      '& .MuiInputLabel-root': {
-        color: 'black', // Custom label color in light mode
-      },
-      '& .MuiOutlinedInput-root': {
-        '& fieldset': {
-          borderColor: '#2196F3', // Steel Blue for coherence
-        },
-        '&:hover fieldset': {
-          borderColor: '#1976D2', // Darker Blue for coherence on hover
-        },
-        '&.Mui-focused fieldset': {
-          borderColor: '#1565C0', // Even darker Blue for coherence on focus
-        },
-      },
+    "& .MuiInputLabel-root": {
+      color: dark ? "rgba(255, 255, 255, 0.75)" : "rgba(30, 41, 59, 0.75)",
     },
-  }))
+    "& .MuiInputLabel-root.Mui-focused": {
+      color: "#00b4db",
+      fontWeight: 600,
+    },
+    "& .MuiInputBase-input": {
+      color: dark ? "#ffffff" : "#1e293b",
+    },
+    ...sx,
+  };
+
+  return <TextField sx={modernStyle} {...props} />;
+};
 
 export default CustomizedTextField;

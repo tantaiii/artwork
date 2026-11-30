@@ -47,7 +47,7 @@ export default function SeeMoreForYou() {
     return (
       <>
         {currentImages.map((work: Artwork) => (
-          <Link key={work._id} to={`artwork/${work._id}`}>
+          <Link key={work._id} to={`/characters/artwork/${work._id}`}>
             <ImageListItem key={work._id}>
               <img
                 style={{ cursor: "pointer" }}

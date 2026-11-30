@@ -67,7 +67,7 @@ export class userService extends GenericService<IUser> {
   getTop10PopularUsers = async () => {
     // Reimplemented as a JOIN + GROUP BY aggregate (equivalent of the previous
     // Mongo $lookup/$addFields pipeline against the artworks collection).
-    const users = await sequelize.query(
+    const users = await sequelize.query<any>(
       `SELECT TOP 10 u.*,
               COALESCE(SUM(a.likes), 0) AS totalLikes,
               (u.follower_count * 0.5 + COALESCE(SUM(a.likes), 0) * 0.75) AS popularity
@@ -81,7 +81,23 @@ export class userService extends GenericService<IUser> {
       { type: QueryTypes.SELECT }
     );
 
-    return users;
+    return users.map((u: any) => ({
+      ...u,
+      _id: u.user_id,
+      userId: u.user_id,
+      firstName: u.first_name,
+      lastName: u.last_name,
+      profilePicture: u.profile_picture,
+      backgroundPicture: u.background_picture,
+      followerCount: u.follower_count,
+      followCounts: u.follow_counts,
+      allowCommission: !!u.allow_commission,
+      dateOfBirth: u.date_of_birth,
+      phoneNumber: u.phone_number,
+      roleID: u.role_id,
+      totalLikes: Number(u.totalLikes || 0),
+      popularity: Number(u.popularity || 0),
+    }));
   };
 
   lockAccount = async (id: string) => {

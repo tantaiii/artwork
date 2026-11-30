@@ -31,17 +31,33 @@ export class messageController extends GenericController<IMessage> {
         id: string;
       };
       req.body.senderId = id;
-      const chat = await new chatService().checkExistChatUser1AndUser2(
+      if (!req.body.receiverId) {
+        return res.status(400).json(responseWrapper("error", "receiverId is required"));
+      }
+
+      let chat = await new chatService().checkExistChatUser1AndUser2(
         req.body.senderId,
         req.body.receiverId
       );
       if (chat) {
         chat.status = 0;
         await chat.save();
+      } else {
+        chat = await new chatService().createChatSelf({
+          user1Id: req.body.senderId,
+          user2Id: req.body.receiverId,
+          status: 0,
+          createdAt: new Date(),
+        });
       }
+
+      req.body.chatId = chat ? chat._id : null;
+      req.body.dateSent = req.body.dateSent ? new Date(req.body.dateSent) : new Date();
+
       const message = await this.MessageService.create(req.body);
       sendToUser(req.body.receiverId, { type: "MESSAGE", message });
-      res.status(200).json(responseWrapper("success", "Fetched successfully", message));
+      sendToUser(id, { type: "MESSAGE", message });
+      res.status(200).json(responseWrapper("success", "Sent successfully", message));
     } catch (error) {
       next(error);
     }

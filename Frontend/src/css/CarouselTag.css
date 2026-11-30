@@ -1,21 +1,63 @@
-/* CarouselTag.css */
-.glassmorphism {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  padding: 10px 20px;
-  color: white;
-  font-size: 16px;
-  font-weight: bold;
-  transition: background 0.3s ease;
-  opacity: 0.8; /* Corrected opacity value */
+/* Container chính chứa Slider Tag */
+.carousel-tag-wrapper {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  position: relative;
+  z-index: 1000;
+  overflow: hidden;
 }
 
-.glassmorphism:hover {
-  background: rgba(255, 255, 255, 0.2);
-  opacity: 1; /* Corrected opacity value */
-  scale: 1.01;
+/* Fix căn chỉnh cho Slick Slider */
+.carousel-tag-wrapper .slick-slider {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.carousel-tag-wrapper .slick-list {
+  padding: 4px 0;
+  overflow: hidden;
+}
+
+.carousel-tag-wrapper .slick-track {
+  display: flex !important;
+  align-items: center;
+  will-change: transform;
+}
+
+.carousel-tag-wrapper .slick-slide {
+  outline: none;
+}
+
+/* Style dạng Pill Badge bo tròn cho từng Tag Chip */
+.modern-tag-chip.MuiChip-root {
+  height: 36px;
+  border-radius: 18px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #333333 !important;
+  background-color: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  cursor: pointer;
+}
+
+/* Hiệu ứng Hover mượt mà */
+.modern-tag-chip.MuiChip-root:hover {
+  background: linear-gradient(135deg, #00b4db 0%, #0083b0 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 14px rgba(0, 180, 219, 0.35) !important;
+}
+
+/* Đổi màu icon bên trong khi hover */
+.modern-tag-chip.MuiChip-root:hover .MuiChip-icon {
+  color: #ffffff !important;
 }

@@ -1,224 +1,429 @@
 import React, { useState, useContext } from "react";
-import { Box, Button, Checkbox, Typography } from "@mui/material";
-import CustomizedTextField from "../../StyledMUI/CustomizedTextField.tsx";
+import {
+  Box,
+  Button,
+  Checkbox,
+  Typography,
+  Chip,
+  Stack,
+  TextField,
+  Divider,
+  Alert,
+  IconButton,
+  Paper,
+} from "@mui/material";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import ReportProblemRoundedIcon from "@mui/icons-material/ReportProblemRounded";
+import PaletteRoundedIcon from "@mui/icons-material/PaletteRounded";
+import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
+import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
+
 import { ThemeContext } from "../../Themes/ThemeProvider.tsx";
 import { useAuth } from "../../../secure/AuthContext.tsx";
-
 import { ReportPostAPI } from "../../../API/ReportAPI/POST.tsx";
 
-const reasons = [
-  "Inappropriate content (violence, nudity, hate speech, discrimination)",
-  "Copyright infringement (stolen or copied artwork)",
-  "Spam or scam",
-  "Offensive content (profanity, harassment)",
-  "False or misleading information",
-  "Other",
+const REPORT_REASONS = [
+  {
+    category: "Nội dung & Hình ảnh",
+    items: [
+      "Nội dung nhạy cảm, bạo lực hoặc khiêu dâm",
+      "Vi phạm bản quyền (sao chép, đăng lại tranh không xin phép)",
+      "Tác phẩm đạo nhái hoặc mạo danh tác giả gốc",
+    ],
+  },
+  {
+    category: "Bình luận & Giao tiếp",
+    items: [
+      "Ngôn từ đả kích, thô tục hoặc quấy rối cá nhân",
+      "Phát ngôn thù địch, phân biệt chủng tộc / tôn giáo",
+      "Spam, quảng cáo trái phép hoặc liên kết độc hại",
+    ],
+  },
+  {
+    category: "Hành vi người dùng",
+    items: [
+      "Gian lận giao dịch, quỵt hoa hồng hoặc lừa đảo Coins",
+      "Mạo danh nghệ sĩ khác hoặc thông tin sai lệch",
+      "Hành vi phá hoại cộng đồng ArtHub",
+    ],
+  },
+  {
+    category: "Khác",
+    items: ["Lý do khác (vui lòng mô tả chi tiết bên dưới)"],
+  },
 ];
 
-type ReportFormProps = {
+type ReportType = "Artwork" | "Comment" | "User";
+
+export type ReportFormProps = {
   reporterId?: number | string;
   reportedId?: number | string;
   artworkId?: number | string;
+  commentDetail?: string;
+  initialType?: ReportType;
   onClose: () => void;
 };
 
-const ReportForm: React.FC<ReportFormProps> = ({ reporterId, reportedId, artworkId, onClose }) => {
-  const { theme } = useContext(ThemeContext);
+export default function ReportForm({
+  reporterId,
+  reportedId,
+  artworkId,
+  commentDetail,
+  initialType,
+  onClose,
+}: ReportFormProps) {
+  const { theme, dark } = useContext(ThemeContext);
   const { user } = useAuth();
-  const sessionUserId = user ? user._id ?? (user as any).userId : undefined;
+  const sessionUserId = user?._id ?? (user as any)?.userId;
 
-  const isValidId = (v: any) => {
-    if (v === undefined || v === null) return false;
-    if (typeof v === "number") return !Number.isNaN(v);
-    if (typeof v === "string") return v.trim().length > 0;
-    return false;
-  };
+  const defaultType: ReportType =
+    initialType || (commentDetail ? "Comment" : artworkId ? "Artwork" : "User");
 
-  const [selectedType, setSelectedType] = useState<string>(artworkId ? "Artwork" : "User");
+  const [selectedType, setSelectedType] = useState<ReportType>(defaultType);
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
   const [otherDescription, setOtherDescription] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const { createReport } = ReportPostAPI();
 
   const handleReasonClick = (reason: string) => {
-    setSelectedReasons((prev) => (prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason]));
+    setSelectedReasons((prev) =>
+      prev.includes(reason)
+        ? prev.filter((r) => r !== reason)
+        : [...prev, reason]
+    );
   };
 
+  const isOtherSelected = selectedReasons.some((r) =>
+    r.toLowerCase().includes("lý do khác")
+  );
+
   const handleSubmit = async () => {
-    const readFromStorage = () => {
-      try {
-        const raw =
-          sessionStorage.getItem("auth") ||
-          localStorage.getItem("auth") ||
-          localStorage.getItem("user") ||
-          sessionStorage.getItem("user");
-        if (!raw) return undefined;
-        return JSON.parse(raw);
-      } catch {
-        return undefined;
-      }
-    };
+    setErrorMessage("");
 
-    const normalizeId = (v: any): string | undefined => {
-      if (v === undefined || v === null) return undefined;
-      if (typeof v === "string") {
-        const s = v.trim();
-        return s.length > 0 ? s : undefined;
-      }
-      if (typeof v === "number") {
-        return Number.isNaN(v) ? undefined : String(v);
-      }
-      if (typeof v === "object") {
-        // keep only the most common id fields
-        const candidates = [v._id, v.id, v.userId, v.user?._id];
-        for (const c of candidates) {
-          if (c !== undefined && c !== null) {
-            const s = String(c).trim();
-            if (s.length > 0) return s;
-          }
-        }
-      }
-      return undefined;
-    };
-
-    // prefer prop values, then AuthContext sessionUserId, then stored auth
-    let reporterVal = normalizeId(reporterId) ?? normalizeId(sessionUserId);
-    let reportedVal = normalizeId(reportedId);
-
-    if (!reporterVal) {
-      const stored = readFromStorage();
-      if (stored) {
-        reporterVal =
-          normalizeId(stored.userId) ??
-          normalizeId(stored._id) ??
-          normalizeId(stored.user?._id) ??
-          normalizeId(stored.accountId);
-      }
-    }
-
-    // If reportedId is an object (user/creator), try to normalize fields
-    if (!reportedVal && typeof reportedId === "object" && reportedId !== null) {
-      reportedVal = normalizeId(reportedId);
-    }
-
-    // Guard: ensure we have valid IDs before sending (support string ObjectIDs and numeric ids)
-    if (!isValidId(reporterVal) || !isValidId(reportedVal)) {
-      alert("Unable to submit report: missing or invalid reporter/reported ID.");
+    const currentReporter = reporterId || sessionUserId;
+    if (!currentReporter) {
+      setErrorMessage("Vui lòng đăng nhập để gửi báo cáo vi phạm.");
       return;
     }
 
-    if (selectedReasons.length === 0 || !confirm) {
-      alert("Please select at least one reason and confirm.");
+    if (!reportedId) {
+      setErrorMessage("Không tìm thấy thông tin đối tượng bị báo cáo.");
       return;
     }
 
-    const description = selectedReasons.includes("Other") ? otherDescription : selectedReasons.join(", ");
+    if (selectedReasons.length === 0) {
+      setErrorMessage("Vui lòng chọn ít nhất một lý do báo cáo.");
+      return;
+    }
 
-    // payload must match backend field names: reporterID, reportedID, reportedArtworkID
+    if (isOtherSelected && !otherDescription.trim()) {
+      setErrorMessage("Vui lòng nhập mô tả chi tiết lý do bạn chọn.");
+      return;
+    }
+
+    if (!confirm) {
+      setErrorMessage("Vui lòng tích vào ô xác nhận tính trung thực của báo cáo.");
+      return;
+    }
+
+    // Xây dựng mô tả chi tiết kèm ngữ cảnh loại nội dung
+    const typeLabel =
+      selectedType === "Artwork"
+        ? "Tác phẩm"
+        : selectedType === "Comment"
+        ? "Bình luận"
+        : "Người dùng";
+
+    let fullDescription = `[Loại vi phạm: ${typeLabel}] `;
+    if (commentDetail && selectedType === "Comment") {
+      fullDescription += `[Nội dung bình luận: "${commentDetail.slice(0, 150)}"] `;
+    }
+    fullDescription += `Lý do: ${selectedReasons.join(" | ")}`;
+    if (otherDescription.trim()) {
+      fullDescription += ` - Chi tiết bổ sung: ${otherDescription.trim()}`;
+    }
+
     const payload = {
-      reporterID: String(reporterVal),
-      reportedID: String(reportedVal),
-      reportedArtworkID: selectedType === "Artwork" ? (artworkId ? String(artworkId) : null) : null,
-      description,
+      reporterID: String(currentReporter),
+      reportedID: String(reportedId),
+      reportedArtworkID:
+        selectedType === "Artwork" || selectedType === "Comment"
+          ? artworkId
+            ? String(artworkId)
+            : null
+          : null,
+      description: fullDescription,
       status: "Pending",
     };
 
     try {
-      const result = await createReport(payload);
-      // If API returned an object indicating failure, surface its message instead of showing success
-      if (
-        result &&
-        (result.status === "error" || result.status === false || String(result.status).toLowerCase() === "failed")
-      ) {
-        const msg = result.message || result.error || "Failed to submit report.";
-        alert(msg);
-        return;
-      }
-      alert("Report submitted successfully.");
+      setLoading(true);
+      await createReport(payload);
+      alert("Báo cáo vi phạm đã được gửi thành công. Đội ngũ quản trị viên sẽ xem xét và xử lý để bảo vệ tính toàn vẹn của nền tảng!");
       onClose();
-    } catch (err) {
-      const message =
-        (err && (err as any).message) ||
-        (err && (err as any).response && (err as any).response.message) ||
-        "Failed to submit report.";
-      alert(message);
+    } catch (err: any) {
+      setErrorMessage(err.message || "Gửi báo cáo thất bại. Vui lòng thử lại sau.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <Box sx={{ p: 3, background: theme.backgroundColor, borderRadius: 5, color: theme.color }}>
-      <Typography variant="h5" color={theme.color}>
-        Report Violation
-      </Typography>
-
-      <Typography mt={2} color={theme.color}>
-        1. Type of content to report (auto-selected)
-      </Typography>
-      <Box display="flex" gap={2}>
-        <Button
-          variant={selectedType === "Artwork" ? "contained" : "outlined"}
-          onClick={() => {
-            if (artworkId) setSelectedType("Artwork");
-          }}
-          disabled={!artworkId}
-          sx={{ color: selectedType === "Artwork" ? theme.color : theme.color2, borderColor: theme.color2 }}>
-          Artwork
-        </Button>
-        <Button
-          variant={selectedType === "User" ? "contained" : "outlined"}
-          onClick={() => {
-            if (!artworkId) setSelectedType("User");
-          }}
-          disabled={!!artworkId}
-          sx={{ color: selectedType === "User" ? theme.color : theme.color2, borderColor: theme.color2 }}>
-          User
-        </Button>
+    <Box
+      sx={{
+        p: { xs: 2.5, sm: 3.5 },
+        maxWidth: 620,
+        backgroundColor: dark ? "#1a1a2e" : "#ffffff",
+        color: dark ? "#ffffff" : "#0f172a",
+        borderRadius: "24px",
+      }}
+    >
+      {/* Tiêu đề Modal */}
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Box
+            sx={{
+              width: 44,
+              height: 44,
+              borderRadius: "14px",
+              backgroundColor: "rgba(239, 68, 68, 0.12)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#ef4444",
+            }}
+          >
+            <ReportProblemRoundedIcon sx={{ fontSize: 26 }} />
+          </Box>
+          <Box>
+            <Typography variant="h6" sx={{ fontWeight: 800 }}>
+              Báo Cáo Vi Phạm
+            </Typography>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+              Góp phần xây dựng cộng đồng nghệ thuật văn minh & trong sạch
+            </Typography>
+          </Box>
+        </Box>
+        <IconButton size="small" onClick={onClose} sx={{ color: "text.secondary" }}>
+          <CloseRoundedIcon />
+        </IconButton>
       </Box>
 
-      <Typography mt={2} color={theme.color}>
-        2. Reason for reporting
-      </Typography>
-      <Box display="flex" flexWrap="wrap" gap={1}>
-        {reasons.map((reason) => (
-          <Button
-            key={reason}
-            variant={selectedReasons.includes(reason) ? "contained" : "outlined"}
-            onClick={() => handleReasonClick(reason)}
-            sx={{ color: selectedReasons.includes(reason) ? theme.color : theme.color2, borderColor: theme.color2 }}>
-            {reason}
-          </Button>
-        ))}
-      </Box>
+      <Divider sx={{ mb: 2.5, borderColor: dark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)" }} />
 
-      {selectedReasons.includes("Other") && (
-        <CustomizedTextField
-          fullWidth
-          variant="outlined"
-          label="Describe the issue"
-          sx={{ mt: 2, color: theme.color }}
-          value={otherDescription}
-          onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-            setOtherDescription(e.target.value)
-          }
-        />
+      {errorMessage && (
+        <Alert severity="error" sx={{ mb: 2.5, borderRadius: "12px", fontSize: "0.85rem" }}>
+          {errorMessage}
+        </Alert>
       )}
 
-      <Box display="flex" alignItems="center" mt={2}>
-        <Checkbox checked={confirm} onChange={(e) => setConfirm(e.target.checked)} sx={{ color: theme.color }} />
-        <Typography color={theme.color}>I confirm that this report is accurate and truthful.</Typography>
+      {/* 1. Chọn loại nội dung cần báo cáo */}
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: "text.secondary" }}>
+          1. Đối tượng báo cáo
+        </Typography>
+        <Stack direction="row" spacing={1}>
+          <Button
+            size="small"
+            variant={selectedType === "Artwork" ? "contained" : "outlined"}
+            startIcon={<PaletteRoundedIcon />}
+            onClick={() => setSelectedType("Artwork")}
+            disabled={!artworkId}
+            sx={{
+              borderRadius: "12px",
+              textTransform: "none",
+              fontWeight: 600,
+              fontSize: "0.85rem",
+              background: selectedType === "Artwork" ? "#ef4444" : "transparent",
+              color: selectedType === "Artwork" ? "#fff" : "inherit",
+              borderColor: dark ? "rgba(255, 255, 255, 0.2)" : "rgba(0, 0, 0, 0.2)",
+            }}
+          >
+            Tác phẩm
+          </Button>
+
+          <Button
+            size="small"
+            variant={selectedType === "Comment" ? "contained" : "outlined"}
+            startIcon={<ChatBubbleOutlineRoundedIcon />}
+            onClick={() => setSelectedType("Comment")}
+            sx={{
+              borderRadius: "12px",
+              textTransform: "none",
+              fontWeight: 600,
+              fontSize: "0.85rem",
+              background: selectedType === "Comment" ? "#ef4444" : "transparent",
+              color: selectedType === "Comment" ? "#fff" : "inherit",
+              borderColor: dark ? "rgba(255, 255, 255, 0.2)" : "rgba(0, 0, 0, 0.2)",
+            }}
+          >
+            Bình luận
+          </Button>
+
+          <Button
+            size="small"
+            variant={selectedType === "User" ? "contained" : "outlined"}
+            startIcon={<PersonOutlineRoundedIcon />}
+            onClick={() => setSelectedType("User")}
+            sx={{
+              borderRadius: "12px",
+              textTransform: "none",
+              fontWeight: 600,
+              fontSize: "0.85rem",
+              background: selectedType === "User" ? "#ef4444" : "transparent",
+              color: selectedType === "User" ? "#fff" : "inherit",
+              borderColor: dark ? "rgba(255, 255, 255, 0.2)" : "rgba(0, 0, 0, 0.2)",
+            }}
+          >
+            Người dùng / Hành vi
+          </Button>
+        </Stack>
+
+        {/* Trích đoạn bình luận nếu có */}
+        {commentDetail && selectedType === "Comment" && (
+          <Paper
+            elevation={0}
+            sx={{
+              mt: 1.5,
+              p: 1.5,
+              borderRadius: "12px",
+              backgroundColor: dark ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.03)",
+              borderLeft: "3px solid #ef4444",
+            }}
+          >
+            <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 700, display: "block" }}>
+              Nội dung bình luận bị phản ánh:
+            </Typography>
+            <Typography variant="body2" sx={{ fontStyle: "italic", mt: 0.5, color: "text.primary" }}>
+              "{commentDetail}"
+            </Typography>
+          </Paper>
+        )}
       </Box>
 
-      <Box display="flex" justifyContent="space-between" mt={3}>
-        <Button variant="outlined" onClick={onClose} sx={{ color: theme.color, borderColor: theme.color2 }}>
-          Cancel
+      {/* 2. Chọn lý do vi phạm */}
+      <Box sx={{ mb: 2.5 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: "text.secondary" }}>
+          2. Chọn lý do vi phạm (có thể chọn nhiều lý do)
+        </Typography>
+
+        <Stack spacing={1.5}>
+          {REPORT_REASONS.map((group, gIdx) => (
+            <Box key={gIdx}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  fontWeight: 700,
+                  fontSize: "0.75rem",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  display: "block",
+                  mb: 0.8,
+                }}
+              >
+                {group.category}
+              </Typography>
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.8 }}>
+                {group.items.map((reason) => {
+                  const isSelected = selectedReasons.includes(reason);
+                  return (
+                    <Chip
+                      key={reason}
+                      label={reason}
+                      clickable
+                      onClick={() => handleReasonClick(reason)}
+                      color={isSelected ? "error" : "default"}
+                      variant={isSelected ? "filled" : "outlined"}
+                      sx={{
+                        borderRadius: "10px",
+                        fontWeight: 600,
+                        fontSize: "0.8rem",
+                        borderColor: isSelected
+                          ? "transparent"
+                          : dark
+                          ? "rgba(255, 255, 255, 0.15)"
+                          : "rgba(0, 0, 0, 0.15)",
+                      }}
+                    />
+                  );
+                })}
+              </Box>
+            </Box>
+          ))}
+        </Stack>
+      </Box>
+
+      {/* 3. Mô tả chi tiết thêm nếu có */}
+      <Box sx={{ mb: 2 }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.8, color: "text.secondary" }}>
+          3. Mô tả chi tiết & bằng chứng bổ sung (nếu có)
+        </Typography>
+        <TextField
+          fullWidth
+          multiline
+          rows={3}
+          size="small"
+          placeholder="Cung cấp thêm chi tiết, thời gian vi phạm hoặc liên kết liên quan để Admin xử lý nhanh chóng..."
+          value={otherDescription}
+          onChange={(e) => setOtherDescription(e.target.value)}
+          sx={{
+            "& .MuiOutlinedInput-root": {
+              borderRadius: "14px",
+              backgroundColor: dark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
+            },
+          }}
+        />
+      </Box>
+
+      {/* 4. Xác nhận tính trung thực */}
+      <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
+        <Checkbox
+          checked={confirm}
+          onChange={(e) => setConfirm(e.target.checked)}
+          sx={{ color: "#ef4444", "&.Mui-checked": { color: "#ef4444" }, p: 0.5, mr: 1 }}
+        />
+        <Typography variant="body2" sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
+          Tôi xác nhận thông tin báo cáo trên là trung thực và chịu trách nhiệm về phản ánh này.
+        </Typography>
+      </Box>
+
+      {/* Hành động */}
+      <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5 }}>
+        <Button
+          variant="outlined"
+          onClick={onClose}
+          sx={{
+            borderRadius: "12px",
+            textTransform: "none",
+            fontWeight: 600,
+            px: 2.5,
+            borderColor: dark ? "rgba(255, 255, 255, 0.2)" : "rgba(0, 0, 0, 0.2)",
+            color: "inherit",
+          }}
+        >
+          Hủy Bỏ
         </Button>
-        <Button variant="contained" color="primary" onClick={handleSubmit} sx={{ backgroundColor: theme.color }}>
-          Submit Report
+        <Button
+          variant="contained"
+          color="error"
+          disabled={loading || selectedReasons.length === 0 || !confirm}
+          onClick={handleSubmit}
+          sx={{
+            borderRadius: "12px",
+            textTransform: "none",
+            fontWeight: 700,
+            px: 3,
+            boxShadow: "0 8px 16px -4px rgba(239, 68, 68, 0.4)",
+          }}
+        >
+          {loading ? "Đang gửi..." : "Gửi Báo Cáo"}
         </Button>
       </Box>
     </Box>
   );
-};
-
-export default ReportForm;
+}

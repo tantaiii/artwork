@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useContext } from "react";
+import { ThemeContext } from "./Themes/ThemeProvider.tsx";
 import { GetCreatorByID } from "../API/UserAPI/GET.tsx";
 import { GetCurrentPackageByAccountID } from "../API/PackageAPI/GET.tsx";
 import { Link } from "react-router-dom";
@@ -293,8 +294,9 @@ function CommentInput({ threadID, setThreadState, threadState }) {
 
 const CommentUser = ({ userID, size = 40 }) => {
   const { getUserByIdUrl } = UserGetAPI();
+  const { dark } = useContext(ThemeContext);
   const [userData, setUserData] = useState({
-    name: "Loading...",
+    name: "Đang tải...",
     avatar: "/images/anon.jpg",
     accountId: null,
     package: null,
@@ -304,34 +306,23 @@ const CommentUser = ({ userID, size = 40 }) => {
     const loadUser = async () => {
       try {
         const creator = await getUserByIdUrl(userID);
-        if (creator) {
-          // const userPackage = await GetCurrentPackageByAccountID(
-          //   creator.accountId
-          // );
-          // console.log(
-          //   "Raw user package data for userID",
-          //   userID,
-          //   ":",
-          //   userPackage
-          // ); // Debug log
-
-          // if (userPackage && typeof userPackage.typeID !== "undefined") {
-          //   const packageData = {
-          //     typeID: Number(userPackage.typeID), // Đảm bảo typeID là số
-          //   };
-          //   console.log("Processed package data:", packageData); // Debug log processed data
+        const data = creator?.data || creator;
+        if (data) {
+          const fullName =
+            `${data.firstName || ""} ${data.lastName || ""}`.trim() ||
+            data.username ||
+            data.name ||
+            (data.email ? data.email.split("@")[0] : "") ||
+            "Người dùng";
 
           setUserData({
-            name: `${creator.data.firstName || ""}  ${
-              creator.data.lastName || ""
-            }`,
-            avatar: creator.data.profilePicture || "/images/anon.jpg",
-            accountId: creator.data._id,
-            // package: packageData,
+            name: fullName,
+            avatar: data.profilePicture || "/images/anon.jpg",
+            accountId: data._id || data.user_id,
           });
         } else {
           setUserData({
-            name: "Unknown User",
+            name: "Người dùng",
             avatar: "/images/anon.jpg",
             accountId: null,
             package: null,
@@ -339,14 +330,16 @@ const CommentUser = ({ userID, size = 40 }) => {
         }
       } catch (error) {
         setUserData({
-          name: "Unknown User",
+          name: "Người dùng",
           avatar: "/images/anon.jpg",
           accountId: null,
           package: null,
         });
       }
     };
-    loadUser();
+    if (userID) {
+      loadUser();
+    }
   }, [userID]);
 
   return (
@@ -388,7 +381,16 @@ const CommentUser = ({ userID, size = 40 }) => {
           }
           style={{ textDecoration: "none" }}
         >
-          <Typography sx={{ color: "#FFFFFF", fontWeight: "Bold" }}>
+          <Typography
+            sx={{
+              color: dark ? "#FFFFFF" : "#0f172a",
+              fontWeight: "Bold",
+              transition: "color 0.2s ease",
+              "&:hover": {
+                color: "#00b4db",
+              },
+            }}
+          >
             {userData.name}
           </Typography>
         </Link>

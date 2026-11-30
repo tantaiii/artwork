@@ -168,30 +168,40 @@ export default function YourRequest() {
                           <div className='contentcommission'>
                             <Box sx={{ mb: 3 }}>
                               {/* PROFILE LINK - GIỐNG HỆT YourCommission.tsx */}
-                              <Link
-                                component={RouterLink}
-                                to={`/characters/profile/${commission.reciever._id}`}
-                                underline="none"
-                                sx={{ display: 'block' }}
-                              >
-                                <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-                                  <Avatar
-                                    src={commission.reciever.profilePicture || "https://i.pravatar.cc/150"}
-                                    alt="Avatar"
-                                    sx={{ width: 56, height: 56, border: "3px solid", borderColor: "grey.300" }}
-                                  />
-                                  <Typography
-                                    variant="h6"
-                                    fontWeight={700}
-                                    sx={{
-                                      color: "primary.main",
-                                      "&:hover": { textDecoration: "underline" },
-                                    }}
+                              {(() => {
+                                const receiverUser = (commission as any).receiver || commission.reciever;
+                                const recId = receiverUser?._id || receiverUser?.user_id || "";
+                                const recAvatar = receiverUser?.profilePicture || "https://i.pravatar.cc/150";
+                                const recName = receiverUser
+                                  ? `${receiverUser.firstName || ""} ${receiverUser.lastName || ""}`.trim() || receiverUser.username || "Nghệ sĩ"
+                                  : "Nghệ sĩ";
+                                return (
+                                  <Link
+                                    component={RouterLink}
+                                    to={recId ? `/characters/profile/${recId}` : "#"}
+                                    underline="none"
+                                    sx={{ display: 'block' }}
                                   >
-                                    {commission.reciever.firstName} {commission.reciever.lastName}
-                                  </Typography>
-                                </Stack>
-                              </Link>
+                                    <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
+                                      <Avatar
+                                        src={recAvatar}
+                                        alt="Avatar"
+                                        sx={{ width: 56, height: 56, border: "3px solid", borderColor: "grey.300" }}
+                                      />
+                                      <Typography
+                                        variant="h6"
+                                        fontWeight={700}
+                                        sx={{
+                                          color: "primary.main",
+                                          "&:hover": { textDecoration: "underline" },
+                                        }}
+                                      >
+                                        {recName}
+                                      </Typography>
+                                    </Stack>
+                                  </Link>
+                                );
+                              })()}
 
                               {/* Contact Info */}
                               <Stack spacing={1} sx={{ mb: 2 }}>

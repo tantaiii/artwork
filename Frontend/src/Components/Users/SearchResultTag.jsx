@@ -13,7 +13,7 @@ export const SearchResultTag = ({ result, resultId }) => {
     //   navigate(`profile/${result.accountID}`);
     // } else if (result.type === "artwork") {
     // Nếu là tên artwork, điều hướng đến trang bài post
-    navigate(`artwork/${resultId}`);
+    navigate(`/characters/artwork/${resultId}`);
     // }
   };
 

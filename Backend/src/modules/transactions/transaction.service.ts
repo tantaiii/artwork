@@ -74,9 +74,13 @@ export class TransactionService extends GenericService<ITransaction> {
       transactionModel.findAll({
         where: { buyerId: buyerID } as any,
         include: [
-          { model: ArtworkSql, as: "artwork", attributes: ["price"] },
-          { model: UserSql, as: "buyer", attributes: ["firstName", "lastName"] },
-          { model: UserSql, as: "seller", attributes: ["firstName", "lastName"] },
+          {
+            model: ArtworkSql,
+            as: "artwork",
+            attributes: ["_id", "artworkName", "price", "imageFileFE", "preview", "image"],
+          },
+          { model: UserSql, as: "buyer", attributes: ["_id", "firstName", "lastName", "profilePicture"] },
+          { model: UserSql, as: "seller", attributes: ["_id", "firstName", "lastName", "profilePicture"] },
         ],
         order: [["_id", "DESC"]],
         offset,
@@ -85,8 +89,18 @@ export class TransactionService extends GenericService<ITransaction> {
       transactionModel.count({ where: { buyerId: buyerID } as any }),
     ]);
 
+    const mappedTransactions = transactions.map((t) => {
+      const plain: any = typeof (t as any).toJSON === "function" ? (t as any).toJSON() : t;
+      return {
+        ...plain,
+        artworkID: plain.artwork,
+        buyerID: plain.buyer,
+        sellerID: plain.seller,
+      };
+    });
+
     return {
-      transactions: transactions,
+      transactions: mappedTransactions,
       totalItems: total,
     };
   };
@@ -101,9 +115,13 @@ export class TransactionService extends GenericService<ITransaction> {
       transactionModel.findAll({
         where: { sellerId: sellerID } as any,
         include: [
-          { model: ArtworkSql, as: "artwork", attributes: ["price"] },
-          { model: UserSql, as: "buyer", attributes: ["firstName", "lastName"] },
-          { model: UserSql, as: "seller", attributes: ["firstName", "lastName"] },
+          {
+            model: ArtworkSql,
+            as: "artwork",
+            attributes: ["_id", "artworkName", "price", "imageFileFE", "preview", "image"],
+          },
+          { model: UserSql, as: "buyer", attributes: ["_id", "firstName", "lastName", "profilePicture"] },
+          { model: UserSql, as: "seller", attributes: ["_id", "firstName", "lastName", "profilePicture"] },
         ],
         order: [["_id", "DESC"]],
         offset,
@@ -112,8 +130,18 @@ export class TransactionService extends GenericService<ITransaction> {
       transactionModel.count({ where: { sellerId: sellerID } as any }),
     ]);
 
+    const mappedTransactions = transactions.map((t) => {
+      const plain: any = typeof (t as any).toJSON === "function" ? (t as any).toJSON() : t;
+      return {
+        ...plain,
+        artworkID: plain.artwork,
+        buyerID: plain.buyer,
+        sellerID: plain.seller,
+      };
+    });
+
     return {
-      transactions: transactions,
+      transactions: mappedTransactions,
       totalItems: total,
     };
   };

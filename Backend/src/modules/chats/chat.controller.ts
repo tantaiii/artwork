@@ -18,7 +18,15 @@ export class chatController extends GenericController<IChat> {
         id: string;
       };
       const response = await this.ChatService.getChatSelf(id);
-      res.status(200).json(responseWrapper("success", "Fetched successfully", response));
+      const mapped = response.map((c: any) => {
+        const item = c.toJSON ? c.toJSON() : c;
+        return {
+          ...item,
+          user1Id: item.user1 || item.user1Id,
+          user2Id: item.user2 || item.user2Id,
+        };
+      });
+      res.status(200).json(responseWrapper("success", "Fetched successfully", mapped));
     } catch (error) {
       next(error);
     }
@@ -38,13 +46,36 @@ export class chatController extends GenericController<IChat> {
       if (exist) {
         exist.status = 0;
         await exist.save();
-        sendToUser(id, { type: "UPDATE_CHAT", chat: exist });
-        return res.status(200).json(responseWrapper("success", "Chat already exist"));
+        const fullChat = await this.ChatService.getChatByIdPopulate(exist._id as string);
+        const item = (fullChat || (exist as any)).toJSON ? (fullChat || (exist as any)).toJSON() : (fullChat || exist);
+        const mapped = {
+          ...item,
+          user1Id: item.user1 || item.user1Id,
+          user2Id: item.user2 || item.user2Id,
+        };
+        sendToUser(id, { type: "UPDATE_CHAT", chat: mapped });
+        if (req.body.user2Id) {
+          sendToUser(req.body.user2Id, { type: "UPDATE_CHAT", chat: mapped });
+        }
+        return res.status(200).json(responseWrapper("success", "Chat already exist", mapped));
       }
-      const response = (await this.ChatService.createChatSelf(req.body)) as IChat;
+
+      const response = (await this.ChatService.createChatSelf({
+        ...req.body,
+        createdAt: new Date(),
+      })) as IChat;
       const chat = await this.ChatService.getChatByIdPopulate(response._id as string);
-      sendToUser(id, { type: "NEW_CHAT", chat: chat });
-      res.status(201).json(responseWrapper("success", "Created successfully", response));
+      const item = (chat || (response as any)).toJSON ? (chat || (response as any)).toJSON() : (chat || response);
+      const mapped = {
+        ...item,
+        user1Id: item.user1 || item.user1Id,
+        user2Id: item.user2 || item.user2Id,
+      };
+      sendToUser(id, { type: "NEW_CHAT", chat: mapped });
+      if (req.body.user2Id) {
+        sendToUser(req.body.user2Id, { type: "NEW_CHAT", chat: mapped });
+      }
+      res.status(201).json(responseWrapper("success", "Created successfully", mapped));
     } catch (error) {
       next(error);
     }
@@ -68,7 +99,16 @@ export class chatController extends GenericController<IChat> {
         id: string;
       };
       const response = await this.ChatService.checkExistChatUser1AndUser2(id, req.params.id);
-      res.status(200).json(responseWrapper("success", "Fetched successfully", response));
+      if (response) {
+        const item = (response as any).toJSON ? (response as any).toJSON() : response;
+        const mapped = {
+          ...item,
+          user1Id: item.user1 || item.user1Id,
+          user2Id: item.user2 || item.user2Id,
+        };
+        return res.status(200).json(responseWrapper("success", "Fetched successfully", mapped));
+      }
+      res.status(200).json(responseWrapper("success", "Fetched successfully", null));
     } catch (error) {
       next(error);
     }

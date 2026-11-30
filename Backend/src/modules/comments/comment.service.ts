@@ -11,7 +11,15 @@ export class commentService extends GenericService<IComment> {
 
     saveArtworkComment = async (data: Partial<IComment>) => {
         try {
-            return await commentModel.create({ ...data } as any);
+            const created = await commentModel.create({ ...data } as any);
+            const populated = await commentModel.findByPk(created._id, {
+                include: [{ model: UserSql, as: "user" }],
+            });
+            if (populated) {
+                const plain: any = populated.toJSON();
+                return { ...plain, userId: plain.user ?? plain.userId };
+            }
+            return created;
         } catch (error: any) {
             throw new Error(`Save comment failed: ${error.message}`);
         }

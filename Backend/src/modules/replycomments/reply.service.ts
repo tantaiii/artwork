@@ -24,7 +24,15 @@ export class replyCommentService extends GenericService<IReplyComment> {
 
   saveReplyComment = async (data: Partial<IReplyComment>) => {
     try {
-      return await replyCommentModel.create({ ...data } as any);
+      const created = await replyCommentModel.create({ ...data } as any);
+      const populated = await replyCommentModel.findByPk(created._id, {
+        include: [{ model: UserSql, as: "user" }],
+      });
+      if (populated) {
+        const plain: any = populated.toJSON();
+        return { ...plain, userId: plain.user ?? plain.userId };
+      }
+      return created;
     } catch (error: any) {
       throw new Error(`Save reply comment failed: ${error.message}`);
     }

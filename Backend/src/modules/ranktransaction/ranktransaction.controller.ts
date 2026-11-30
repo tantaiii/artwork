@@ -29,19 +29,21 @@ export class RankTransactionController extends GenericController<IRankTransactio
 
   getTransactionByUserID = async (req: Request, res: Response) => {
     try {
-      const { id } = jwt.decode(req.headers["authorization"]?.split(" ")[1] as string) as {
-        id: string;
-      };
-      const response = await this.rankTransactionService.getTransactionByUserID(id);
-      if (!response) {
-        return res
-          .status(500)
-          .json(responseWrapper(false, "User is using another package", response));
+      const authHeader = req.headers["authorization"];
+      if (!authHeader) {
+        return res.status(200).json(responseWrapper(true, "No token provided", null));
       }
-
-      return res.status(200).json(responseWrapper(true, "Upgrade successful!", response));
+      const token = authHeader.split(" ")[1];
+      const decoded = jwt.decode(token) as { id: string } | null;
+      if (!decoded?.id) {
+        return res.status(200).json(responseWrapper(true, "Invalid token", null));
+      }
+      const response = await this.rankTransactionService.getTransactionByUserID(decoded.id);
+      return res
+        .status(200)
+        .json(responseWrapper(true, response ? "Active rank found" : "No active rank", response || null));
     } catch (error) {
-      res.status(500).json(responseWrapper("error", "Upgrade failed"));
+      return res.status(200).json(responseWrapper(true, "No active package", null));
     }
   };
 }

@@ -13,12 +13,23 @@ export const useRankGetAPI = () => {
   const apiService = useApiService();
 
   const getAllRanks = async () => {
-    const data = await apiService.get(`${rankV1Url}`);
-    return data.data;
+    try {
+      const res = await apiService.get(`${rankV1Url}`);
+      return res?.data || res;
+    } catch (err) {
+      console.error("Error fetching ranks:", err);
+      return null;
+    }
   };
+
   const getPackageByUserID = async () => {
-    const response = await apiService.get(`${rankTransactionV1URL}`);
-    return response.data;
+    try {
+      const response = await apiService.get(`${rankTransactionV1URL}`);
+      return response?.data || response;
+    } catch (err) {
+      console.warn("User has no active package or not logged in:", err);
+      return null;
+    }
   };
 
   return { getAllRanks, getPackageByUserID };
@@ -46,7 +57,7 @@ export async function GetAllCurrentPackage() {
   }
 }
 
-export async function GetCurrentPackageByAccountID(id: number | undefined) {
+export async function GetCurrentPackageByAccountID(id: string | number | undefined) {
   if (!id) {
     return null; // Tránh gọi API nếu id không hợp lệ
   }

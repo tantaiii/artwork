@@ -1,31 +1,23 @@
 import React, { useEffect, useState } from "react";
-import { Chip, Container, Typography } from "@mui/material";
-import Box from "@mui/material/Box";
-import Paper from "@mui/material/Paper";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
-import TableHead from "@mui/material/TableHead";
-import TableRow from "@mui/material/TableRow";
-import TablePagination from "@mui/material/TablePagination";
-import CircularProgress from "@mui/material/CircularProgress";
-import Avatar from "@mui/material/Avatar";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import AdminNavbar from "./NavigationAd";
 import {
-  GetListActivity,
-  GetListAllTransactions,
-  GetListPayment,
-} from "../../API/AdminAPI/GET.tsx";
-import { GetCreatorByID } from "../../API/UserAPI/GET.tsx";
-import { Link, useNavigate } from "react-router-dom";
+  Chip,
+  Typography,
+  Box,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TablePagination,
+  CircularProgress,
+  Avatar,
+  Tab,
+  Tabs,
+} from "@mui/material";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import moment from "moment";
-import {
-  GetPaymentJava,
-  Payment,
-} from "../../Interfaces/PaymentIntrerfaces.ts";
 import { User } from "../../Interfaces/UserInterface.ts";
 import { Artwork } from "../../Interfaces/ArtworkInterfaces.ts";
 import { GetPaymentAPI } from "../../API/PaymentAPI/GET.tsx";
@@ -33,65 +25,84 @@ import { GetTransactionApi } from "../../API/TransactionAPI/GET.tsx";
 import { ApiResponse } from "../../Interfaces/app.common.ts";
 import { InteractGetAPI } from "../../API/InteractAPI/GET.tsx";
 
-interface Activity {
+interface ActivityItem {
   ownerName: string;
   activityName: string;
   userInteract: string;
   activityDate: string;
 }
+
 interface Transaction {
   _id: string;
   price: number;
-  dateToBuy?: string; // String ISO từ backend
-  buyerID: User; // Populated object
+  dateToBuy?: string;
+  buyerID: User;
   sellerID: User;
   artworkID: Artwork;
 }
 
-function TabPanel(props: {
+interface Payment {
+  orderCode: number;
+  amount: number;
+  description: string;
+  buyerName: string;
+  buyerEmail: string;
+  buyerPhone: string;
+  buyerAddress: string;
+  items: any[];
+  paymentLinkId: string;
+  status: boolean;
+  dateCreated: string;
+  userId: User;
+}
+
+interface TabPanelProps {
   children?: React.ReactNode;
   index: number;
   value: number;
-}) {
-  const { children, value, index } = props;
-  return value === index ? <>{children}</> : null;
+}
+
+function TabPanel(props: TabPanelProps) {
+  const { children, value, index, ...other } = props;
+
+  return (
+    <div
+      role="tabpanel"
+      hidden={value !== index}
+      id={`activity-tabpanel-${index}`}
+      aria-labelledby={`activity-tab-${index}`}
+      {...other}
+    >
+      {value === index && <Box sx={{ pt: 2.5 }}>{children}</Box>}
+    </div>
+  );
 }
 
 export default function Activity() {
-  const [value, setValue] = useState(0);
-  const [activities, setActivities] = useState<Activity[]>([]);
+  const [value, setValue] = React.useState(0);
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [userPayment, setUserPayment] = useState<User[]>([]);
-  const [loading, setLoading] = useState(false); // Global loading, but set false initial
-  const [activityPage, setActivityPage] = useState(0);
-  const [transactionPage, setTransactionPage] = useState(0);
-  const [paymentPage, setPaymentPage] = useState(0);
-  const [transactionTotal, setTransactionTotal] = useState(0); // Add total for server-side
-  const [paymentTotal, setPaymentTotal] = useState(0); // Add total for server-side
-  const [rowsPerPage, setRowsPerPage] = useState(20);
-  const [status, setStatus] = useState<boolean>(true);
-  const navigate = useNavigate();
-  const { getTransaction } = GetTransactionApi(); // Assume paginated for all transactions (admin view)
-  const { getAllPayments } = GetPaymentAPI(); // Assume paginated getAllPayments(page, limit)
-  const [activityTotal, setActivityTotal] = useState(0);
-  const { getActivities } = InteractGetAPI();
+  const [activityTotal, setActivityTotal] = useState<number>(0);
+  const [transactionTotal, setTransactionTotal] = useState<number>(0);
+  const [paymentTotal, setPaymentTotal] = useState<number>(0);
+  const [activityPage, setActivityPage] = useState<number>(0);
+  const [transactionPage, setTransactionPage] = useState<number>(0);
+  const [paymentPage, setPaymentPage] = useState<number>(0);
+  const [rowsPerPage, setRowsPerPage] = useState<number>(10);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const { getListInteractByAccountID } = InteractGetAPI();
+  const { getTransaction } = GetTransactionApi();
+  const { getAllPayments } = GetPaymentAPI();
 
   const handleChange = (event: React.SyntheticEvent, newValue: number) => {
     setValue(newValue);
-    setActivityPage(0);
-    setTransactionPage(0);
-    setPaymentPage(0);
+    setRowsPerPage(10);
   };
 
-  const handleChangeRowsPerPage = (event: any) => {
-    setRowsPerPage(+event.target.value);
-    setActivityPage(0);
-    setTransactionPage(0);
-    setPaymentPage(0);
-  };
-  const handlePageChange = (tabIndex: number, newPage: number) => {
-    switch (tabIndex) {
+  const handlePageChange = (type: number, newPage: number) => {
+    switch (type) {
       case 0:
         setActivityPage(newPage);
         break;
@@ -101,41 +112,44 @@ export default function Activity() {
       case 2:
         setPaymentPage(newPage);
         break;
+      default:
+        break;
     }
   };
 
-  useEffect(() => {
-    if (value !== 0) return; // Only fetch when tab 0
+  const handleChangeRowsPerPage = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    setRowsPerPage(parseInt(event.target.value, 10));
+    setActivityPage(0);
+    setTransactionPage(0);
+    setPaymentPage(0);
+  };
 
+  const handleUserClick = (accountId: string) => {
+    window.open(`/characters/profile/${accountId}`, "_blank");
+  };
+
+  const handleArtworkClick = (artworkId: string) => {
+    window.open(`/characters/artwork/${artworkId}`, "_blank");
+  };
+
+  useEffect(() => {
+    if (value !== 0) return;
+
+    setLoading(true);
     const fetchActivities = async () => {
-      setLoading(true);
       try {
         const actualPage = activityPage + 1;
-        const response = await getActivities(actualPage, rowsPerPage);
+        const response = await getListInteractByAccountID(
+          actualPage,
+          rowsPerPage
+        );
         const apiRes = response as ApiResponse;
-
-        const mappedActivities: Activity[] = (apiRes.data?.activities || []).map((act: any) => {
-          const owner = act.artworkID?.userID || act.threadID?.userId;
-          const ownerName = owner
-            ? `${owner.firstName || ""} ${owner.lastName || ""}`.trim() || "Unknown"
-            : "Unknown";
-
-          const userInteract = act.userID
-            ? `${act.userID.firstName || ""} ${act.userID.lastName || ""}`.trim() || "Unknown User"
-            : "Unknown User";
-
-          return {
-            ownerName,
-            activityName: act.activityType,
-            userInteract,
-            activityDate: act.createdAt,
-          };
-        });
-
-        setActivities(mappedActivities);
-        setActivityTotal(apiRes.data?.totalItems || 0);
+        setActivities(apiRes.data?.activities || []);
+        setActivityTotal(apiRes.data?.total || apiRes.data?.totalItems || 0);
       } catch (error) {
-        throw error;
+        console.error("Failed to fetch activities", error);
       } finally {
         setLoading(false);
       }
@@ -145,7 +159,7 @@ export default function Activity() {
   }, [value, activityPage, rowsPerPage]);
 
   useEffect(() => {
-    if (value !== 1) return; // Only fetch when tab 1
+    if (value !== 1) return;
 
     setLoading(true);
     const fetchTransactions = async () => {
@@ -156,7 +170,7 @@ export default function Activity() {
         setTransactions(apiRes.data?.transactions || []);
         setTransactionTotal(apiRes.data?.totalItems || 0);
       } catch (error) {
-        throw error;
+        console.error("Failed to fetch transactions", error);
       } finally {
         setLoading(false);
       }
@@ -165,314 +179,405 @@ export default function Activity() {
   }, [value, transactionPage, rowsPerPage]);
 
   useEffect(() => {
-    if (value !== 2) return; // Only fetch when tab 2
+    if (value !== 2) return;
 
     setLoading(true);
     const fetchPayments = async () => {
       try {
         const actualPage = paymentPage + 1;
-        const response = await getAllPayments(actualPage, rowsPerPage); // Assume paginated
+        const response = await getAllPayments(actualPage, rowsPerPage);
         const apiRes = response as ApiResponse;
-        setPayments(apiRes.data?.payments || []); // Match structure
+        setPayments(apiRes.data?.payments || []);
         setPaymentTotal(apiRes.data?.total || apiRes.data?.totalItems || 0);
-        setLoading(false);
-
-        // Fetch userPayment if needed (assume populated in payments.userId)
-        setUserPayment(apiRes.data?.userId || []);
       } catch (error) {
-        throw error;
+        console.error("Failed to fetch payments", error);
+      } finally {
+        setLoading(false);
       }
     };
     fetchPayments();
   }, [value, paymentPage, rowsPerPage]);
 
-  const handleUserClick = (accountId: string) => {
-    window.open(`/characters/profile/${accountId}`);
-  };
-
-  const handleArtworkClick = (artworkId: string) => {
-    window.open(`/characters/artwork/${artworkId}`);
-  };
-
-  if (loading) {
-    return (
-      <Box sx={{ display: "flex", justifyContent: "center", mt: 3 }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
   return (
-    <>
-      <AdminNavbar />
-      <Container style={{ marginLeft: "300px" }}>
-        <Typography
-          variant="h4"
-          gutterBottom
-          style={{ fontWeight: "bold", marginTop: "40px" }}
-        >
-          Activity On ArtHub
+    <Box sx={{ width: "100%", maxWidth: 1400, mx: "auto" }}>
+      {/* Header */}
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h5" sx={{ fontWeight: 800, color: "#0f172a", mb: 0.5 }}>
+          Activity & Transaction Records
         </Typography>
+        <Typography variant="body2" sx={{ color: "#64748b" }}>
+          Inspect user interaction trails, marketplace artwork transactions, and platform payment gateway logs.
+        </Typography>
+      </Box>
 
-        <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
-          <Tabs value={value} onChange={handleChange}>
-            <Tab label="List Activity" />
-            <Tab label="List All Transactions" />
-            <Tab label="List Payment" />
-          </Tabs>
-        </Box>
+      {/* Styled Tabs */}
+      <Paper
+        sx={{
+          p: 0.8,
+          mb: 3,
+          borderRadius: "14px",
+          border: "1px solid #e2e8f0",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
+          bgcolor: "#ffffff",
+          display: "inline-flex",
+        }}
+      >
+        <Tabs
+          value={value}
+          onChange={handleChange}
+          TabIndicatorProps={{ style: { display: "none" } }}
+          sx={{
+            minHeight: "unset",
+            "& .MuiTab-root": {
+              textTransform: "none",
+              fontWeight: 600,
+              fontSize: "0.875rem",
+              borderRadius: "10px",
+              minHeight: 40,
+              px: 2.5,
+              py: 1,
+              color: "#64748b",
+              transition: "all 0.2s",
+              "&.Mui-selected": {
+                bgcolor: "#0f172a",
+                color: "#ffffff",
+              },
+            },
+          }}
+        >
+          <Tab label="Interactive Activities" />
+          <Tab label="Artwork Purchases" />
+          <Tab label="Payment Gateway Logs" />
+        </Tabs>
+      </Paper>
 
-        <TabPanel value={value} index={0}>
-          <TableContainer
-            component={Paper}
-            style={{ marginBottom: "50px", marginTop: "40px" }}
-          >
+      {/* Tab 0: Activity */}
+      <TabPanel value={value} index={0}>
+        <Paper
+          sx={{
+            borderRadius: "16px",
+            overflow: "hidden",
+            border: "1px solid #e2e8f0",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
+          }}
+        >
+          <TableContainer>
             <Table>
               <TableHead>
-                <TableRow style={{ backgroundColor: "#0b81ff" }}>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Owner</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Activity</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>User Interact</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Date</strong>
-                  </TableCell>
+                <TableRow sx={{ bgcolor: "#f8fafc" }}>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Owner</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Activity Action</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>User Interacting</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }} align="right">Timestamp</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {activities.map((activity, index) => (
-                  <TableRow key={index}>
-                    <TableCell>{activity.ownerName}</TableCell>
-                    <TableCell>{activity.activityName}</TableCell>
-                    <TableCell>{activity.userInteract}</TableCell>
-                    <TableCell>
-                      {moment(activity.activityDate).format(
-                        "YYYY-MM-DD HH:mm:ss"
-                      )}
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={4} align="center" sx={{ py: 8 }}>
+                      <CircularProgress size={36} sx={{ color: "#3b82f6" }} />
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <TablePagination
-              rowsPerPageOptions={[5, 10, 20, 50]}
-              component="div"
-              count={activityTotal}
-              rowsPerPage={rowsPerPage}
-              page={activityPage}
-              onPageChange={(e, newPage) => handlePageChange(0, newPage)}
-              onRowsPerPageChange={handleChangeRowsPerPage}
-            />
-          </TableContainer>
-        </TabPanel>
-
-        <TabPanel value={value} index={1}>
-          <TableContainer
-            component={Paper}
-            style={{ marginBottom: "50px", marginTop: "40px" }}
-          >
-            <Table>
-              <TableHead>
-                <TableRow style={{ backgroundColor: "#0b81ff" }}>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Transaction ID</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Seller</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Buyer</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Artwork ID</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Price</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Date</strong>
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {transactions.map((transaction) => (
-                  <TableRow key={transaction._id}>
-                    <TableCell>{transaction._id}</TableCell>
-
-                    {/* Seller */}
-                    <TableCell>
-                      <Box
-                        onClick={() =>
-                          handleUserClick(transaction.sellerID._id! as string)
-                        }
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          cursor: "pointer",
-                          "&:hover": { textDecoration: "underline" },
-                        }}
-                      >
-                        <Avatar
-                          src={
-                            typeof transaction.sellerID === "object"
-                              ? transaction.sellerID.profilePicture
-                              : undefined
-                          }
+                ) : activities.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} align="center" sx={{ py: 6, color: "#94a3b8" }}>
+                      No activity logs recorded.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  activities.map((activity, index) => (
+                    <TableRow key={index} hover sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
+                      <TableCell sx={{ fontWeight: 600, color: "#0f172a" }}>
+                        {activity.ownerName || "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={activity.activityName || "Action"}
+                          size="small"
+                          sx={{
+                            fontWeight: 600,
+                            bgcolor: "#f1f5f9",
+                            color: "#334155",
+                            border: "1px solid #e2e8f0",
+                          }}
                         />
-                        {typeof transaction.sellerID === "object"
-                          ? `${transaction.sellerID.firstName || ""}  ${transaction.sellerID.lastName || ""
-                          }`
-                          : "Unknown"}
-                      </Box>
-                    </TableCell>
-
-                    {/* Buyer */}
-                    <TableCell>
-                      <Box
-                        onClick={() =>
-                          handleUserClick(transaction.buyerID._id! as string)
-                        }
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          cursor: "pointer",
-                          "&:hover": { textDecoration: "underline" },
-                        }}
-                      >
-                        <Avatar
-                          src={
-                            typeof transaction.buyerID === "object"
-                              ? transaction.buyerID.profilePicture
-                              : undefined
-                          }
-                        />
-                        {typeof transaction.buyerID === "object"
-                          ? `${transaction.buyerID.firstName || ""} ${transaction.buyerID.lastName || ""
-                          }`
-                          : "Unknown"}
-                      </Box>
-                    </TableCell>
-
-                    {/* Artwork */}
-                    <TableCell
-                      onClick={() =>
-                        handleArtworkClick(transaction.artworkID._id!)
-                      }
-                      sx={{
-                        cursor: "pointer",
-                        "&:hover": { textDecoration: "underline" },
-                      }}
-                    >
-                      {typeof transaction.artworkID === "object"
-                        ? transaction.artworkID._id
-                        : transaction.artworkID}
-                    </TableCell>
-
-                    <TableCell>${transaction.price}</TableCell>
-                    <TableCell>
-                      {moment(transaction.dateToBuy).format(
-                        "YYYY-MM-DD HH:mm:ss"
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell sx={{ color: "#334155" }}>
+                        {activity.userInteract || "—"}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: "#64748b", fontSize: "0.825rem" }}>
+                        {moment(activity.activityDate).format("YYYY-MM-DD HH:mm:ss")}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
-            <TablePagination
-              rowsPerPageOptions={[5, 10, 20, 50]} // Add options
-              component="div"
-              count={transactionTotal} // Use total from API
-              rowsPerPage={rowsPerPage}
-              page={transactionPage}
-              onPageChange={(e, newPage) => handlePageChange(1, newPage)}
-              onRowsPerPageChange={handleChangeRowsPerPage}
-            />
           </TableContainer>
-        </TabPanel>
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 20, 50]}
+            component="div"
+            count={activityTotal}
+            rowsPerPage={rowsPerPage}
+            page={activityPage}
+            onPageChange={(e, newPage) => handlePageChange(0, newPage)}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+            sx={{ borderTop: "1px solid #e2e8f0" }}
+          />
+        </Paper>
+      </TabPanel>
 
-        <TabPanel value={value} index={2}>
-          <TableContainer
-            component={Paper}
-            style={{ marginBottom: "50px", marginTop: "40px" }}
-          >
+      {/* Tab 1: Transactions */}
+      <TabPanel value={value} index={1}>
+        <Paper
+          sx={{
+            borderRadius: "16px",
+            overflow: "hidden",
+            border: "1px solid #e2e8f0",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
+          }}
+        >
+          <TableContainer>
             <Table>
               <TableHead>
-                <TableRow style={{ backgroundColor: "#0b81ff" }}>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Payment code </strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>User</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Amount</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Status</strong>
-                  </TableCell>
-                  <TableCell style={{ color: "white" }}>
-                    <strong>Created At</strong>
-                  </TableCell>
+                <TableRow sx={{ bgcolor: "#f8fafc" }}>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Transaction ID</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Seller</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Buyer</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Artwork</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Amount</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }} align="right">Date</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {payments.map((payment) => (
-                  <TableRow key={payment.dateCreated}>
-                    <TableCell>{payment.orderCode}</TableCell>
-                    <TableCell>
-                      <Box
-                        onClick={() =>
-                          handleUserClick(payment.userId._id! as string)
-                        }
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          cursor: "pointer",
-                          "&:hover": { textDecoration: "underline" },
-                        }}
-                      >
-                        <Avatar src={payment.userId?.profilePicture} />
-                        {payment.userId.firstName} {payment.userId.lastName}
-                      </Box>
-                    </TableCell>
-                    <TableCell>${payment.amount}</TableCell>
-                    <TableCell align="left">
-                      <Chip
-                        label={payment.status === true ? "Success" : "Failed"}
-                        color={payment.status === true ? "success" : "error"}
-                        variant="outlined"
-                        sx={{ fontWeight: "bold" }}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {moment(payment.dateCreated).format(
-                        "YYYY-MM-DD hh:mm:ss "
-                      )}
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
+                      <CircularProgress size={36} sx={{ color: "#3b82f6" }} />
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : transactions.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 6, color: "#94a3b8" }}>
+                      No transactions recorded.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  transactions.map((transaction) => {
+                    const seller = transaction.sellerID;
+                    const buyer = transaction.buyerID;
+                    const artwork = transaction.artworkID;
+                    const sellerName = typeof seller === "object" ? `${seller.firstName || ""} ${seller.lastName || ""}`.trim() || seller.username || "Seller" : "Unknown";
+                    const buyerName = typeof buyer === "object" ? `${buyer.firstName || ""} ${buyer.lastName || ""}`.trim() || buyer.username || "Buyer" : "Unknown";
+                    const artworkId = typeof artwork === "object" ? artwork._id : artwork;
+                    const artworkName = typeof artwork === "object" ? artwork.artworkName || artworkId : artworkId;
+
+                    return (
+                      <TableRow key={transaction._id} hover sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
+                        <TableCell sx={{ fontFamily: "monospace", fontSize: "0.825rem", color: "#64748b" }}>
+                          {transaction._id}
+                        </TableCell>
+                        <TableCell>
+                          <Box
+                            onClick={() => typeof seller === "object" && seller?._id && handleUserClick(String(seller._id))}
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1,
+                              cursor: "pointer",
+                              "&:hover": { color: "#2563eb", textDecoration: "underline" },
+                            }}
+                          >
+                            <Avatar
+                              src={typeof seller === "object" ? seller.profilePicture : undefined}
+                              sx={{ width: 30, height: 30, fontSize: "0.75rem", bgcolor: "#3b82f6" }}
+                            >
+                              {(sellerName[0] || "S").toUpperCase()}
+                            </Avatar>
+                            <Typography sx={{ fontSize: "0.875rem", fontWeight: 600 }}>
+                              {sellerName}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Box
+                            onClick={() => typeof buyer === "object" && buyer?._id && handleUserClick(String(buyer._id))}
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1,
+                              cursor: "pointer",
+                              "&:hover": { color: "#2563eb", textDecoration: "underline" },
+                            }}
+                          >
+                            <Avatar
+                              src={typeof buyer === "object" ? buyer.profilePicture : undefined}
+                              sx={{ width: 30, height: 30, fontSize: "0.75rem", bgcolor: "#10b981" }}
+                            >
+                              {(buyerName[0] || "B").toUpperCase()}
+                            </Avatar>
+                            <Typography sx={{ fontSize: "0.875rem", fontWeight: 600 }}>
+                              {buyerName}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Box
+                            onClick={() => artworkId && handleArtworkClick(String(artworkId))}
+                            sx={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 0.5,
+                              cursor: "pointer",
+                              color: "#2563eb",
+                              fontWeight: 600,
+                              fontSize: "0.875rem",
+                              "&:hover": { textDecoration: "underline" },
+                            }}
+                          >
+                            {artworkName}
+                            <OpenInNewIcon sx={{ fontSize: 13 }} />
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            label={`$${Number(transaction.price || 0).toFixed(2)}`}
+                            size="small"
+                            sx={{
+                              bgcolor: "#ecfdf5",
+                              color: "#059669",
+                              fontWeight: 700,
+                              border: "1px solid #a7f3d0",
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell align="right" sx={{ color: "#64748b", fontSize: "0.825rem" }}>
+                          {moment(transaction.dateToBuy).format("YYYY-MM-DD HH:mm")}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
               </TableBody>
             </Table>
-            <TablePagination
-              rowsPerPageOptions={[5, 10, 20, 50]} // Add options
-              component="div"
-              count={paymentTotal}
-              rowsPerPage={rowsPerPage}
-              page={paymentPage}
-              onPageChange={(e, newPage) => handlePageChange(2, newPage)}
-              onRowsPerPageChange={handleChangeRowsPerPage}
-            />
           </TableContainer>
-        </TabPanel>
-      </Container>
-    </>
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 20, 50]}
+            component="div"
+            count={transactionTotal}
+            rowsPerPage={rowsPerPage}
+            page={transactionPage}
+            onPageChange={(e, newPage) => handlePageChange(1, newPage)}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+            sx={{ borderTop: "1px solid #e2e8f0" }}
+          />
+        </Paper>
+      </TabPanel>
+
+      {/* Tab 2: Payments */}
+      <TabPanel value={value} index={2}>
+        <Paper
+          sx={{
+            borderRadius: "16px",
+            overflow: "hidden",
+            border: "1px solid #e2e8f0",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
+          }}
+        >
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow sx={{ bgcolor: "#f8fafc" }}>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Order Code</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>User Account</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }}>Amount</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }} align="center">Status</TableCell>
+                  <TableCell sx={{ fontWeight: 700, color: "#475569" }} align="right">Created At</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center" sx={{ py: 8 }}>
+                      <CircularProgress size={36} sx={{ color: "#3b82f6" }} />
+                    </TableCell>
+                  </TableRow>
+                ) : payments.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center" sx={{ py: 6, color: "#94a3b8" }}>
+                      No payment gateway records.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  payments.map((payment, index) => {
+                    const u = payment.userId;
+                    const userName = u ? `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.username || "Customer" : "User";
+
+                    return (
+                      <TableRow key={payment.dateCreated || index} hover sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
+                        <TableCell sx={{ fontFamily: "monospace", fontWeight: 700, color: "#334155" }}>
+                          #{payment.orderCode}
+                        </TableCell>
+                        <TableCell>
+                          <Box
+                            onClick={() => u?._id && handleUserClick(String(u._id))}
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1,
+                              cursor: "pointer",
+                              "&:hover": { color: "#2563eb", textDecoration: "underline" },
+                            }}
+                          >
+                            <Avatar
+                              src={u?.profilePicture}
+                              sx={{ width: 30, height: 30, fontSize: "0.75rem", bgcolor: "#6366f1" }}
+                            >
+                              {(userName[0] || "U").toUpperCase()}
+                            </Avatar>
+                            <Typography sx={{ fontSize: "0.875rem", fontWeight: 600 }}>
+                              {userName}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700, color: "#0f172a" }}>
+                          ${payment.amount}
+                        </TableCell>
+                        <TableCell align="center">
+                          <Chip
+                            label={payment.status === true ? "Success" : "Failed"}
+                            size="small"
+                            sx={{
+                              bgcolor: payment.status === true ? "#ecfdf5" : "#fef2f2",
+                              color: payment.status === true ? "#059669" : "#dc2626",
+                              fontWeight: 700,
+                              border: "1px solid",
+                              borderColor: payment.status === true ? "#a7f3d0" : "#fecaca",
+                            }}
+                          />
+                        </TableCell>
+                        <TableCell align="right" sx={{ color: "#64748b", fontSize: "0.825rem" }}>
+                          {moment(payment.dateCreated).format("YYYY-MM-DD HH:mm:ss")}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 20, 50]}
+            component="div"
+            count={paymentTotal}
+            rowsPerPage={rowsPerPage}
+            page={paymentPage}
+            onPageChange={(e, newPage) => handlePageChange(2, newPage)}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+            sx={{ borderTop: "1px solid #e2e8f0" }}
+          />
+        </Paper>
+      </TabPanel>
+    </Box>
   );
 }

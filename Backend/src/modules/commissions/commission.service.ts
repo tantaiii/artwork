@@ -8,6 +8,17 @@ const commissionIncludes = [
     { model: UserSql, as: "receiver" },
 ];
 
+const mapCommission = (c: any) => {
+    if (!c) return c;
+    const plain = c.toJSON ? c.toJSON() : c;
+    const rec = plain.receiver ?? plain.reciever;
+    return {
+        ...plain,
+        receiver: rec,
+        reciever: rec,
+    };
+};
+
 export class commissionService extends GenericService<ICommission> {
     constructor() {
         super(commissionModel);
@@ -17,31 +28,36 @@ export class commissionService extends GenericService<ICommission> {
         if (!userId) {
             throw new Error("Invalid userId format");
         }
-        return commissionModel.findAll({
+        const list = await commissionModel.findAll({
             where: { requestorId: userId } as any,
             include: commissionIncludes,
         });
+        return list.map(mapCommission);
     }
 
     getCommissionByRecieverId = async (userId: string) => {
         if (!userId) {
             throw new Error("Invalid userId format");
         }
-        return commissionModel.findAll({
+        const list = await commissionModel.findAll({
             where: { receiverId: userId } as any,
             include: commissionIncludes,
         });
+        return list.map(mapCommission);
     }
 
     getCommissionById = async (commissionId: string) => {
         if (!commissionId) {
             throw new Error("Invalid commissionId format");
         }
-        return commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        const c = await commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        return mapCommission(c);
     }
 
     saveCommission = async (commission: Partial<ICommission>) => {
-        return commissionModel.create(commission as any);
+        const created = await commissionModel.create(commission as any);
+        const populated = await commissionModel.findByPk(created._id, { include: commissionIncludes });
+        return mapCommission(populated ?? created);
     }
 
     rejectCommissionById = async (commissionId: string, message: string) => {
@@ -53,7 +69,8 @@ export class commissionService extends GenericService<ICommission> {
             throw new Error("Commission not found");
         }
         await commission.update({ accept: false, message });
-        return commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        const updated = await commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        return mapCommission(updated);
     }
 
     acceptCommissionById = async (commissionId: string) => {
@@ -65,7 +82,8 @@ export class commissionService extends GenericService<ICommission> {
             throw new Error("Commission not found");
         }
         await commission.update({ accept: true, acceptanceDate: new Date(), progress: 1 });
-        return commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        const updated = await commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        return mapCommission(updated);
     }
 
     updateProgressById = async (commissionId: string, progress: number, artworkUrl?: string) => {
@@ -89,6 +107,7 @@ export class commissionService extends GenericService<ICommission> {
         }
 
         await commission.update(updateObj as any);
-        return commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        const updated = await commissionModel.findByPk(commissionId, { include: commissionIncludes });
+        return mapCommission(updated);
     }
 }

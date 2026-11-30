@@ -3,8 +3,8 @@ import artworkModel, { IArtwork } from "./artwork.model";
 import { uploadImage } from "../../utils/imageUtils";
 import commentModel from "../comments/comment.model";
 import replyCommentModel from "../replycomments/reply.model";
-import { TagSql, UserSql, ArtworkSql } from "../../models/sql";
-import { literal } from "sequelize";
+import { TagSql, UserSql, ArtworkSql, FollowSql } from "../../models/sql";
+import { literal, Op } from "sequelize";
 
 const TAG_INCLUDE = { model: TagSql, as: "tagID" as const };
 const ARTIST_INCLUDE = { model: UserSql, as: "artist" as const };
@@ -29,6 +29,7 @@ export class artworkService extends GenericService<IArtwork> {
       ...rest,
       imageFile: { imageFileFE, preview, image },
       userID: artist ?? plain.userId,
+      privacy: plain.privacy || "public",
     };
   };
 
@@ -40,31 +41,61 @@ export class artworkService extends GenericService<IArtwork> {
   // same (unpopulated) behavior and only reconstructs the nested `imageFile`
   // object, matching the embedded-doc shape artworks used to come back with.
   getByStatus = async () => {
-    const artworks = await artworkModel.findAll({ where: { status: "1" } as any });
+    const artworks = await artworkModel.findAll({
+      where: {
+        status: "1",
+        privacy: { [Op.or]: ["public", null] },
+      } as any,
+    });
     return artworks.map((a) => {
       const plain: any = a.toJSON();
       const { imageFileFE, preview, image, ...rest } = plain;
-      return { ...rest, imageFile: { imageFileFE, preview, image } };
+      return {
+        ...rest,
+        imageFile: { imageFileFE, preview, image },
+        privacy: plain.privacy || "public",
+      };
     });
   };
 
   uploadArtwork = async (data: any) => {
     try {
-      let image, preview;
-      if (data.purchasable) {
-        ({ image, preview } = await uploadImage(data.imageFile?.imageFileFE!, 3, true));
-      } else {
-        ({ image, preview } = await uploadImage(data.imageFile?.imageFileFE!, 3, false));
+      // 1. Trích xuất base64 an toàn bất kể frontend gửi theo format nào
+      const base64Data =
+        (typeof data.imageFile === "object" ? data.imageFile?.imageFileFE : null) ||
+        data.imageFileFE ||
+        (typeof data.imageFile === "string" ? data.imageFile : null) ||
+        data.image;
+
+      if (!base64Data) {
+        throw new Error("Missing image file data");
       }
 
-      const { userID, tagID, imageFile, ...rest } = data;
+      let image: any, preview: any;
+      if (data.purchasable) {
+        ({ image, preview } = await uploadImage(base64Data, 3, true));
+      } else {
+        ({ image, preview } = await uploadImage(base64Data, 3, false));
+      }
+
+      const { userID, tagID, imageFile, imageFileFE, privacy, ...rest } = data;
+
+      // preview URL: nếu có watermark preview thì dùng, nếu không bán thì dùng chính image.secure_url
+      const previewUrl = preview?.secure_url || image.secure_url;
+
+      // imageFileFE trong DB có giới hạn NVARCHAR(1000), không lưu chuỗi Base64 vào đây
+      const feFileName =
+        (typeof imageFile === "string" && !imageFile.startsWith("data:") ? imageFile : null) ||
+        image.original_filename ||
+        `${image.public_id}.jpg`;
 
       const artwork = await artworkModel.create({
         ...rest,
         userId: userID,
-        imageFileFE: imageFile?.imageFileFE,
+        imageFileFE: feFileName,
         image: image.secure_url,
-        preview: preview?.secure_url || "",
+        preview: previewUrl,
+        privacy: privacy || "public",
       } as any);
 
       if (Array.isArray(tagID) && tagID.length) {
@@ -100,6 +131,10 @@ export class artworkService extends GenericService<IArtwork> {
         "(ISNULL(likes, 0) * 1 + ISNULL(views, 0) * 0.5 + ISNULL(comments, 0) * 1.25 + ISNULL(favorites, 0) * 1.5)";
 
       const artworks = await artworkModel.findAll({
+        where: {
+          status: "1",
+          privacy: { [Op.or]: ["public", null] },
+        } as any,
         attributes: {
           include: [[literal(scoreExpr), "score"]],
         },
@@ -199,7 +234,10 @@ export class artworkService extends GenericService<IArtwork> {
   getArtworkByTagId = async (id: string) => {
     try {
       const listArtwork = await artworkModel.findAll({
-        where: { status: "1" } as any,
+        where: {
+          status: "1",
+          privacy: { [Op.or]: ["public", null] },
+        } as any,
         include: [{ ...TAG_INCLUDE, where: { _id: id }, required: true }],
       });
       return listArtwork.map(this.toClientShape);
@@ -228,10 +266,31 @@ export class artworkService extends GenericService<IArtwork> {
     }
   };
 
-  getArtworksByUserId = async (userId: string): Promise<any[]> => {
+  getArtworksByUserId = async (userId: string, viewerId?: string): Promise<any[]> => {
     try {
+      let privacyCondition: any = { [Op.or]: ["public", null] };
+
+      if (viewerId && String(viewerId) === String(userId)) {
+        // Tác giả xem bài của chính mình: xem được tất cả
+        privacyCondition = undefined;
+      } else if (viewerId) {
+        // Kiểm tra xem viewer có follow user này không
+        const follow = await FollowSql.findOne({
+          where: { followerId: viewerId, followingId: userId, status: true },
+        });
+        if (follow) {
+          // Người theo dõi xem được cả public và followers
+          privacyCondition = { [Op.in]: ["public", "followers", null] };
+        }
+      }
+
+      const whereClause: any = { userId, status: "1" };
+      if (privacyCondition) {
+        whereClause.privacy = privacyCondition;
+      }
+
       const artworks = await artworkModel.findAll({
-        where: { userId, status: "1" } as any,
+        where: whereClause,
         include: [
           { model: UserSql, as: "artist", attributes: ["_id", "firstName", "lastName", "profilePicture"] },
           { model: TagSql, as: "tagID", attributes: ["_id", "tagName"] },

@@ -17,6 +17,7 @@ export class RankTransactionService extends GenericService<IRankTransaction> {
       rank_free: 10,
       rank_vip: 15,
       rank_premium: 20,
+      rank_master: 50,
     };
 
     return map[typeID] ?? -1;

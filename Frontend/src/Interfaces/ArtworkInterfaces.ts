@@ -17,6 +17,7 @@ export interface Artwork {
   imageFile: ImageFile;
   userID: string | User;
   status: string;
+  privacy?: "public" | "followers" | "private" | string;
   views: number;
   comments: number;
   favorites: number;

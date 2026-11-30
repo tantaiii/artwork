@@ -66,9 +66,9 @@ export default function CustomizedDropdown({
       >
         <Typography variant="caption">Account</Typography>
       </Divider>
-      <MenuItem>
+      <MenuItem onClick={handleClose}>
         <Link
-          to={`profile/${user?._id}`}
+          to={`/characters/profile/${user?._id || user?.user_id || user?.id}`}
           style={{
             textDecoration: "none",
             color: theme.color,
@@ -77,7 +77,7 @@ export default function CustomizedDropdown({
             width: "100%",
           }}
         >
-          Profile
+          Hồ sơ cá nhân
         </Link>
       </MenuItem>
       <MenuItem onClick={() => setWithdrawOpen(true)}>Withdraw</MenuItem>

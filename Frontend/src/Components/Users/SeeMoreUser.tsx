@@ -47,48 +47,61 @@ export default function SeeMoreUser() {
   const currentUsers = creatorList.slice(indexOfFirstUser, indexOfLastUser);
   const pageCount = Math.ceil(creatorList.length / usersPerPage);
 
-  const handleUserClick = (_id: number) => {
-    navigate(`/characters/profile/${_id}`);
+  const handleUserClick = (targetId: any) => {
+    navigate(`/characters/profile/${targetId}`);
   };
 
-  const handleChangePage = (event, value) => {
+  const handleChangePage = (event: any, value: number) => {
     setCurrentPage(value);
   };
 
   function UserList() {
     return (
       <>
-        {currentUsers.map((user: Creator) => (
-          <Card key={user._id} sx={{ width: '30%', marginBottom: '20px' }}>
-            <CardActionArea>
-              <CardMedia
-                component="img"
-                height="140"
-                image={user.backgroundPicture || "/images/defaultbgr.jpg"}
-                alt="No Background Image"
-              />
-              <CardContent>
-                <div className="infouser" onClick={() => handleUserClick(user._id)} style={{ cursor: 'pointer' }}>
-                  <Typography gutterBottom variant="h5" component="div" style={{ marginBottom: '0' }}>
-                    <div className="avartar">
-                      <Avatar
-                        alt="Remy Sharp"
-                        src={`${user.profilePicture}`}
-                        sx={{ width: 100, height: 100 }}
-                        style={{ border: '3px solid white' }}
-                      />
-                    </div>
-                    {user.userName}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    <strong>{user.firstName} {user.lastName}</strong>
-                    <br /> Followers: {user.followerCount}
-                  </Typography>
-                </div>
-              </CardContent>
-            </CardActionArea>
-          </Card>
-        ))}
+        {currentUsers.map((user: any) => {
+          const userId = user._id || user.user_id || user.userId || user.id;
+          const fullName =
+            `${user.firstName || user.first_name || ""} ${user.lastName || user.last_name || ""}`.trim() ||
+            user.userName ||
+            "Nghệ sĩ";
+          const avatar =
+            user.profilePicture || user.profile_picture || "/images/ava.jpg";
+          const bg =
+            user.backgroundPicture || user.background_picture || "/images/defaultbgr.jpg";
+          const followers = user.followerCount ?? user.follower_count ?? 0;
+
+          return (
+            <Card key={userId} sx={{ width: '30%', marginBottom: '20px', borderRadius: '18px', overflow: 'hidden' }}>
+              <CardActionArea onClick={() => handleUserClick(userId)}>
+                <CardMedia
+                  component="img"
+                  height="140"
+                  image={bg}
+                  alt="Background Image"
+                />
+                <CardContent>
+                  <div className="infouser">
+                    <Typography gutterBottom variant="h5" component="div" style={{ marginBottom: '0' }}>
+                      <div className="avartar">
+                        <Avatar
+                          alt={fullName}
+                          src={avatar}
+                          sx={{ width: 100, height: 100 }}
+                          style={{ border: '3px solid white' }}
+                        />
+                      </div>
+                      {user.userName || fullName}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      <strong>{fullName}</strong>
+                      <br /> Followers: {followers}
+                    </Typography>
+                  </div>
+                </CardContent>
+              </CardActionArea>
+            </Card>
+          );
+        })}
       </>
     );
   }

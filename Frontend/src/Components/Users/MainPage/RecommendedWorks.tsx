@@ -1,24 +1,35 @@
-import React, { useState } from "react";
+import React from "react";
 import { useNavigate, Link } from "react-router-dom";
-import ImageList from "@mui/material/ImageList";
-import ImageListItem from "@mui/material/ImageListItem";
-import CardMedia from "@mui/material/CardMedia";
-import { CardActionArea, Typography } from "@mui/material";
+import {
+  Box,
+  Grid,
+  Card,
+  CardMedia,
+  CardActionArea,
+  Typography,
+  Stack,
+  Button,
+} from "@mui/material";
+import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
+import VisibilityIcon from "@mui/icons-material/Visibility";
 import { PlaceHoldersImageCard } from "../PlaceHolders.jsx";
 
-export default function RecommendedWords({ artworkList = [], user }) {
-  const [hoveredID, setHoveredID] = useState(null);
+interface RecommendedWorksProps {
+  artworkList?: any[];
+  user?: any;
+}
+
+export default function RecommendedWorks({
+  artworkList = [],
+  user,
+}: RecommendedWorksProps) {
   const navigate = useNavigate();
 
   function ReccomendedArts() {
     return (
-      <ImageList className="recommendedImages" cols={5}>
+      <Grid container spacing={2.5}>
         {artworkList.map((work, index) => {
-          // 1. Định danh Artwork ID chuẩn từ SQL Server hoặc Mongoose
           const artworkId = work.artwork_id || work._id || `art_${index}`;
-          
-          // 2. Lấy link ảnh linh hoạt: Ưu tiên dữ liệu từ SQL Server (preview_url / image_url)
-          // Nếu không có, tự động xoay vòng ảnh mẫu local (/images/1.jpg, 2.jpg, 3.jpg) để tránh bị lặp lại
           const imageUrl =
             work.preview_url ||
             work.image_url ||
@@ -31,90 +42,201 @@ export default function RecommendedWords({ artworkList = [], user }) {
             work.imageFile ||
             `/images/${(index % 3) + 1}.jpg`;
 
-          return (
-            <CardActionArea
-              key={artworkId}
-              onMouseEnter={() => setHoveredID(artworkId)}
-              onMouseLeave={() => setHoveredID(null)}
-              onClick={() => navigate(`artwork/${artworkId}`)}
-            >
-              <ImageListItem style={{ position: "relative", cursor: "pointer" }}>
-                <CardMedia
-                  component="img"
-                  style={{
-                    pointerEvents: "none",
-                    objectFit: "cover",
-                    width: "15vw",
-                    height: "15vw",
-                    borderRadius: "5px",
-                    minWidth: "182px",
-                    minHeight: "182px",
-                    filter:
-                      hoveredID === artworkId
-                        ? "brightness(70%)"
-                        : "brightness(100%)",
-                    transition: "0.3s ease",
-                  }}
-                  image={imageUrl}
-                  alt={work.artwork_name || work.artworkName || "Artwork"}
-                  loading="lazy"
-                  onError={(e) => {
-                    // 3. Bẫy lỗi: Nếu link online bị ngắt kết nối/ERR_CONNECTION_RESET, 
-                    // tự chuyển ngay về ảnh local tĩnh trong public/images/
-                    e.target.onerror = null;
-                    e.target.src = `/images/${(index % 3) + 1}.jpg`;
-                  }}
-                />
+          const artworkTitle =
+            work.artwork_name || work.artworkName || "Untitled Artwork";
 
-                {hoveredID === artworkId && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "50%",
-                      left: "50%",
-                      transform: "translate(-50%, -50%)",
-                      fontSize: "20px",
-                      fontWeight: "bold",
-                      color: "white",
-                      textShadow: "2px 2px 4px rgba(0, 0, 0, 0.5)",
-                      zIndex: 2,
+          return (
+            <Grid item xs={12} sm={6} md={3} lg={2.4} key={artworkId}>
+              <Card
+                elevation={0}
+                sx={{
+                  borderRadius: "16px",
+                  overflow: "hidden",
+                  backgroundColor: "rgba(255, 255, 255, 0.6)",
+                  backdropFilter: "blur(10px)",
+                  border: "1px solid rgba(0, 0, 0, 0.06)",
+                  transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+                  "&:hover": {
+                    transform: "translateY(-6px)",
+                    boxShadow: "0 12px 28px rgba(0, 0, 0, 0.15)",
+                    borderColor: "#00b4db",
+                    "& .art-image": {
+                      transform: "scale(1.08)",
+                    },
+                    "& .art-overlay": {
                       opacity: 1,
-                      transition: "opacity 0.3s ease-in-out",
-                      textAlign: "center",
+                    },
+                  },
+                }}
+              >
+                <CardActionArea onClick={() => navigate(`/characters/artwork/${artworkId}`)}>
+                  <Box
+                    sx={{
+                      position: "relative",
+                      width: "100%",
+                      aspectRatio: "1 / 1",
+                      overflow: "hidden",
+                      backgroundColor: "#f5f5f5",
                     }}
                   >
-                    <div>{work.artwork_name || work.artworkName}</div>
-                  </div>
-                )}
-              </ImageListItem>
-            </CardActionArea>
+                    <CardMedia
+                      component="img"
+                      className="art-image"
+                      image={imageUrl}
+                      alt={artworkTitle}
+                      loading="lazy"
+                      onError={(e: any) => {
+                        e.target.onerror = null;
+                        e.target.src = `/images/${(index % 3) + 1}.jpg`;
+                      }}
+                      sx={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                        transition: "transform 0.4s ease-in-out",
+                      }}
+                    />
+
+                    <Box
+                      className="art-overlay"
+                      sx={{
+                        position: "absolute",
+                        inset: 0,
+                        background:
+                          "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 60%, rgba(0,0,0,0) 100%)",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "flex-end",
+                        p: 2,
+                        opacity: 0,
+                        transition: "opacity 0.3s ease-in-out",
+                      }}
+                    >
+                      <Typography
+                        variant="subtitle1"
+                        sx={{
+                          color: "#ffffff",
+                          fontWeight: 700,
+                          fontSize: "0.95rem",
+                          lineHeight: 1.3,
+                          textShadow: "0 2px 4px rgba(0,0,0,0.6)",
+                          mb: 0.5,
+                        }}
+                        noWrap
+                      >
+                        {artworkTitle}
+                      </Typography>
+
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                      >
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: "rgba(255, 255, 255, 0.8)",
+                            fontWeight: 500,
+                          }}
+                        >
+                          {work.author_name || work.authorName || "Artist"}
+                        </Typography>
+
+                        <Stack
+                          direction="row"
+                          spacing={0.5}
+                          alignItems="center"
+                          sx={{ color: "#00b4db" }}
+                        >
+                          <VisibilityIcon sx={{ fontSize: 14 }} />
+                          <Typography
+                            variant="caption"
+                            sx={{ fontWeight: 600, color: "#fff" }}
+                          >
+                            View
+                          </Typography>
+                        </Stack>
+                      </Stack>
+                    </Box>
+                  </Box>
+                </CardActionArea>
+              </Card>
+            </Grid>
           );
         })}
-      </ImageList>
+      </Grid>
     );
   }
 
-  return (
-    <>
-      <div className="headrecommended">
-        <Typography key={user?.user_id || user?.accountID} variant="h5">
-          Recommended Artworks{" "}
-          {user
-            ? `For You, ${user?.first_name || user?.firstName || ""} ${user?.last_name || user?.lastName || ""}`
-            : "From The Community"}
-        </Typography>
-        <Link to={`artwordrecomment`}>
-          <div className="seemore">See More</div>
-        </Link>
-      </div>
+  const userName = user
+    ? `${user?.first_name || user?.firstName || ""} ${
+        user?.last_name || user?.lastName || ""
+      }`.trim()
+    : "";
 
-      <div className="recommendedimg">
+  return (
+    <Box sx={{ width: "100%", my: 2 }}>
+      <Stack
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        sx={{ mb: 3 }}
+      >
+        <Typography
+          variant="h5"
+          sx={{
+            fontWeight: 700,
+            letterSpacing: "-0.5px",
+            fontSize: { xs: "1.25rem", sm: "1.5rem" },
+            color: "inherit",
+          }}
+        >
+          Recommended Artworks{" "}
+          <Typography
+            component="span"
+            variant="inherit"
+            sx={{
+              color: "#00b4db",
+              fontWeight: 700,
+            }}
+          >
+            {user && userName ? `For You, ${userName}` : "From The Community"}
+          </Typography>
+        </Typography>
+
+        {/* Nút See More bọc Link chuyển trang */}
+        <Link to="artwordrecomment" style={{ textDecoration: "none" }}>
+          <Button
+            endIcon={<ArrowForwardIosIcon sx={{ fontSize: "12px !important" }} />}
+            sx={{
+              borderRadius: "20px",
+              px: 2.2,
+              py: 0.6,
+              fontWeight: 600,
+              textTransform: "none",
+              color: "#00b4db",
+              border: "1px solid rgba(0, 180, 219, 0.3)",
+              transition: "all 0.2s ease-in-out",
+              "&:hover": {
+                backgroundColor: "#00b4db",
+                color: "#ffffff",
+                boxShadow: "0 4px 12px rgba(0, 180, 219, 0.3)",
+                transform: "translateY(-2px)",
+              },
+            }}
+          >
+            See More
+          </Button>
+        </Link>
+      </Stack>
+
+      <Box className="recommendedimg">
         {artworkList && artworkList.length > 0 ? (
           <ReccomendedArts />
         ) : (
           <PlaceHoldersImageCard />
         )}
-      </div>
-    </>
+      </Box>
+    </Box>
   );
 }

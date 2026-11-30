@@ -259,11 +259,11 @@ export default function YourCommission() {
         const response = await getCommissionByRecieverId(String(savedUser._id)) as CommissionResponse;
 
 
-        const commissions: Commission[] = response.data
+        const commissions: Commission[] = (response?.data || [])
           .map((commission: any) => ({
             _id: commission._id,
             requestor: commission.requestor,
-            reciever: commission.reciever,
+            reciever: commission.receiver || commission.reciever,
             phoneNumber: commission.phoneNumber,
             email: commission.email,
             description: commission.description,
@@ -275,7 +275,11 @@ export default function YourCommission() {
             message: commission.message,
             artworkURL: commission.artworkURL,
           }))
-          .filter((commission: Commission) => commission.reciever._id === savedUser._id);
+          .filter((commission: Commission) => {
+            const recId = commission.reciever?._id || (commission.reciever as any)?.user_id;
+            const myId = savedUser?._id || savedUser?.user_id;
+            return recId && myId && String(recId).toLowerCase() === String(myId).toLowerCase();
+          });
 
 
         setCommissionList(commissions);

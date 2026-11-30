@@ -49,6 +49,9 @@ export class ArtworkSql extends Model {
   @Column({ field: "status", type: DataType.STRING(50), defaultValue: "1" })
   status!: string;
 
+  @Column({ field: "privacy", type: DataType.STRING(50), defaultValue: "public" })
+  privacy!: string;
+
   @Column({ field: "likes", type: DataType.INTEGER, defaultValue: 0 })
   likes!: number;
 

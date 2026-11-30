@@ -69,8 +69,8 @@ export default function ArtShopConfirm(props) {
 
       // Parse values - ensure we're getting clean numbers
       const price = userCoins - parseFloat(String(item.price).trim());
-      const sellerID = item.userID._id;
-      const artworkID = item._id;
+      const sellerID = item.userID?._id || item.userID || item.userId;
+      const artworkID = item._id || item.artworkId;
 
       // Format the date to match backend expectation
       const now = new Date();

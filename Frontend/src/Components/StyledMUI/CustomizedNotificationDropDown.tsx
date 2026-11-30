@@ -109,40 +109,34 @@ function CustomizedNotificationDropDown({
         {
           <List>
             {notifications.map((notification, index) => {
+              const notifier = notification.profileNotifyId as User;
+              const notifierId = notifier?._id || (notifier as any)?.user_id || "";
+              const notifierName = notifier
+                ? `${notifier.firstName ?? ""} ${notifier.lastName ?? ""}`.trim() || notifier.email || "Thông báo"
+                : "Thông báo";
               return (
                 <Link
-                  to={`profile/${(notification.profileNotifyId as User)._id}`}
+                  to={notifierId ? `/characters/profile/${notifierId}` : "#"}
                   key={index}
+                  style={{ textDecoration: "none" }}
                 >
                   <ListItemButton key={index}>
-                    <ListItemAvatar
-                      key={(notification.profileNotifyId as User)._id}
-                    >
+                    <ListItemAvatar key={notifierId}>
                       <Avatar
                         alt="Profile Picture"
-                        src={
-                          (notification.profileNotifyId as User).profilePicture
-                        }
+                        src={notifier?.profilePicture || "/images/anon.jpg"}
                       />
                     </ListItemAvatar>
                     <ListItemText
-                      primary={`${user?.firstName ?? ""} ${
-                        user?.lastName ?? ""
-                      }`}
+                      primary={notifierName}
                       secondary={
                         notification.message?.startsWith("#3")
-                          ? `${notification.message?.slice(2)} | ${
-                              (notification.profileNotifyId as User)
-                                .firstName ?? ""
-                            } ${
-                              (notification.profileNotifyId as User).lastName ??
-                              ""
-                            }`
+                          ? `${notification.message?.slice(2)} | ${notifierName}`
                           : notification.message?.startsWith("#2")
-                          ? `You just withdrew ${notification.amount}!`
+                          ? `Bạn vừa rút ${notification.amount?.toLocaleString()} xu!`
                           : notification.message
                       }
-                      primaryTypographyProps={{ sx: { color: theme.color } }}
+                      primaryTypographyProps={{ sx: { color: theme.color, fontWeight: 600 } }}
                       secondaryTypographyProps={{ sx: { color: theme.color2 } }}
                     />
                   </ListItemButton>

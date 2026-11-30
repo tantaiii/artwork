@@ -73,7 +73,7 @@ export default function SeeMoreOfArt1() {
                       style={{ position: "relative", cursor: "pointer" }}
                       onMouseEnter={() => setHoveredID(work._id)}
                       onMouseLeave={() => setHoveredID(null)}
-                      onClick={() => navigate(`artwork/${work._id}`)}
+                      onClick={() => navigate(`/characters/artwork/${work._id}`)}
                     >
                       <img
                         style={{

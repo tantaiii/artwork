@@ -1,26 +1,43 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import TextField from '@mui/material/TextField';
-import Button from '@mui/material/Button';
-import Grid from '@mui/material/Grid';
-import Typography from '@mui/material/Typography';
-import '../../css/CommissionForm.css';
-import Box from '@mui/material/Box';
-import Snackbar from '@mui/material/Snackbar';
-import Alert from '@mui/material/Alert';
-import Backdrop from '@mui/material/Backdrop';
-import CircularProgress from '@mui/material/CircularProgress';
-import { useFormik } from 'formik';
+import React, { useState, useEffect, useRef } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Box,
+  Button,
+  Grid,
+  Typography,
+  Paper,
+  TextField,
+  Snackbar,
+  Alert,
+  Backdrop,
+  CircularProgress,
+  Stack,
+  Avatar,
+  InputAdornment,
+} from "@mui/material";
+import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import SendIcon from "@mui/icons-material/Send";
+import CloseIcon from "@mui/icons-material/Close";
+import BrushIcon from "@mui/icons-material/Brush";
+import { useFormik } from "formik";
 import * as Yup from "yup";
-import { UserGetAPI } from '../../API/UserAPI/GET.tsx';
-import { CommissionPostAPI } from '../../API/CommissionAPI/POST.tsx';
-import { useAuth } from '../../secure/AuthContext.tsx';
 
-export default function CommissionForm({ onClose }) {
+import { UserGetAPI } from "../../API/UserAPI/GET.tsx";
+import { CommissionPostAPI } from "../../API/CommissionAPI/POST.tsx";
+import { useAuth } from "../../secure/AuthContext.tsx";
+
+interface CommissionFormProps {
+  onClose?: () => void;
+}
+
+export default function CommissionForm({ onClose }: CommissionFormProps) {
   const [receiver, setReceiver] = useState<any>(null);
   const [sendCompleted, setSendCompleted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+
   const navigate = useNavigate();
   const { id } = useParams();
   const { user } = useAuth();
@@ -34,9 +51,12 @@ export default function CommissionForm({ onClose }) {
 
   const handleOpenSnackbar = () => setOpen(true);
   const handleCloseSnackbar = (event?: React.SyntheticEvent | Event, reason?: string) => {
-    if (reason === 'clickaway') return;
+    if (reason === "clickaway") return;
     setOpen(false);
-    if (sendCompleted) navigate(`../profile/${id}`);
+    if (sendCompleted) {
+      if (onClose) onClose();
+      navigate(`/characters/profile/${id}`);
+    }
   };
 
   useEffect(() => {
@@ -44,10 +64,9 @@ export default function CommissionForm({ onClose }) {
       if (!id) return;
       try {
         const response = await getUserByIdUrlRef.current(id);
-        const userData = response.data;
-        setReceiver(userData);
+        setReceiver(response.data);
       } catch (error) {
-        throw error;
+        console.error("Error fetching receiver:", error);
       }
     };
     fetchReceiver();
@@ -60,21 +79,17 @@ export default function CommissionForm({ onClose }) {
       description: "",
     },
     validationSchema: Yup.object({
-      phoneNumber: Yup.string().required("Please enter your phone number"),
-      email: Yup.string().email("Invalid email").required("Please enter your email"),
-      description: Yup.string().required("Describe your commission request"),
+      phoneNumber: Yup.string().required("Please enter your contact phone number"),
+      email: Yup.string().email("Invalid email address").required("Please enter your email"),
+      description: Yup.string().required("Please describe your custom art request"),
     }),
 
     onSubmit: async (values) => {
-      if (!receiver?._id) {
-        return;
-      }
-
-      const receiverId = receiver._id;
+      if (!receiver?._id) return;
 
       try {
         setLoading(true);
-        await createCommission(String(receiverId), {
+        await createCommission(String(receiver._id), {
           phoneNumber: values.phoneNumber,
           email: values.email,
           description: values.description,
@@ -82,8 +97,10 @@ export default function CommissionForm({ onClose }) {
 
         setSendCompleted(true);
         handleOpenSnackbar();
-        setTimeout(() => onClose(), 3000);
-      } catch (error) {
+        setTimeout(() => {
+          if (onClose) onClose();
+        }, 2000);
+      } catch {
         setSendCompleted(false);
         handleOpenSnackbar();
       } finally {
@@ -95,114 +112,234 @@ export default function CommissionForm({ onClose }) {
   return (
     <>
       <Backdrop
-        sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 100 }}
+        sx={{ color: "#fff", zIndex: (theme) => theme.zIndex.drawer + 100 }}
         open={loading}
       >
         <CircularProgress color="inherit" />
       </Backdrop>
-      <div className='commission'>
-        <Box
-          width={700}
-          my={4}
-          display="flex"
-          alignItems="center"
-          gap={4}
-          p={2}
-          sx={{ border: '2px solid grey' }}
-          style={{ background: 'whitesmoke', margin: 'auto', paddingLeft: '35px', paddingRight: '35px', marginBottom: '40px', transform: 'translateY(8%)' }}
-        >
-          <form onSubmit={formik.handleSubmit}>
-            <Grid className='formregister' container spacing={2}>
-              <Grid item xs={12}>
-                <div className='header'>
-                  <Typography variant="h5" component="h1" gutterBottom>
-                    Art Commission Request
-                  </Typography>
-                </div>
-              </Grid>
 
-              <Grid item xs={12}>
+      <Box
+        sx={{
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0, 0, 0, 0.6)",
+          backdropFilter: "blur(8px)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 1300,
+          p: 2,
+        }}
+      >
+        <Paper
+          elevation={12}
+          sx={{
+            maxWidth: 600,
+            width: "100%",
+            borderRadius: "24px",
+            p: { xs: 3, sm: 4.5 },
+            backgroundColor: "rgba(255, 255, 255, 0.95)",
+            backdropFilter: "blur(20px)",
+            boxShadow: "0 25px 60px rgba(0, 0, 0, 0.3)",
+            border: "1px solid rgba(255, 255, 255, 0.6)",
+          }}
+        >
+          {/* Header */}
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+            <Stack direction="row" spacing={1.5} alignItems="center">
+              <Box
+                sx={{
+                  p: 1.2,
+                  borderRadius: "14px",
+                  background: "linear-gradient(135deg, #00b4db, #0083b0)",
+                  color: "#fff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <BrushIcon sx={{ fontSize: 24 }} />
+              </Box>
+              <Box>
+                <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: "-0.5px" }}>
+                  Commission Request
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Request a custom digital art piece
+                </Typography>
+              </Box>
+            </Stack>
+
+            {onClose && (
+              <Button
+                onClick={onClose}
+                sx={{ minWidth: "auto", p: 1, borderRadius: "50%", color: "text.secondary" }}
+              >
+                <CloseIcon />
+              </Button>
+            )}
+          </Stack>
+
+          {/* Artist Card */}
+          {receiver && (
+            <Box
+              sx={{
+                p: 2,
+                borderRadius: "16px",
+                backgroundColor: "rgba(0, 180, 219, 0.06)",
+                border: "1px solid rgba(0, 180, 219, 0.2)",
+                mb: 3,
+                display: "flex",
+                alignItems: "center",
+                gap: 2,
+              }}
+            >
+              <Avatar
+                src={receiver.profilePicture}
+                sx={{ width: 48, height: 48, border: "2px solid #00b4db" }}
+              />
+              <Box>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  Artist: {`${receiver.firstName ?? ""} ${receiver.lastName ?? ""}`.trim()}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  @{receiver.username || receiver.email?.split("@")[0] || "artist"}
+                </Typography>
+              </Box>
+            </Box>
+          )}
+
+          <form onSubmit={formik.handleSubmit}>
+            <Grid container spacing={2.5}>
+              <Grid item xs={12} sm={6}>
                 <TextField
-                  className='text'
                   id="phoneNumber"
                   name="phoneNumber"
-                  label="Phone Contact"
+                  label="Contact Phone"
+                  placeholder="0356759177"
                   fullWidth
                   value={formik.values.phoneNumber}
                   onChange={formik.handleChange}
+                  error={formik.touched.phoneNumber && Boolean(formik.errors.phoneNumber)}
+                  helperText={formik.touched.phoneNumber && formik.errors.phoneNumber}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <PhoneOutlinedIcon sx={{ color: "text.secondary", fontSize: 20 }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: "14px" } }}
                 />
               </Grid>
-              <Grid item xs={12}>
+
+              <Grid item xs={12} sm={6}>
                 <TextField
-                  className='text'
                   id="email"
                   name="email"
-                  label="Email"
+                  label="Contact Email"
+                  placeholder="yourname@gmail.com"
                   fullWidth
                   value={formik.values.email}
                   onChange={formik.handleChange}
+                  error={formik.touched.email && Boolean(formik.errors.email)}
+                  helperText={formik.touched.email && formik.errors.email}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <EmailOutlinedIcon sx={{ color: "text.secondary", fontSize: 20 }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: "14px" } }}
                 />
               </Grid>
 
               <Grid item xs={12}>
                 <TextField
-                  required
                   id="description"
                   name="description"
-                  label="Description"
-                  autoComplete="description"
+                  label="Detailed Art Requirements"
+                  placeholder="Describe your character, background, theme, color scheme, dimensions, deadline..."
                   fullWidth
                   multiline
-                  rows={5}
+                  rows={4}
                   value={formik.values.description}
                   onChange={formik.handleChange}
+                  error={formik.touched.description && Boolean(formik.errors.description)}
+                  helperText={formik.touched.description && formik.errors.description}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start" sx={{ alignSelf: "flex-start", mt: 1 }}>
+                        <DescriptionOutlinedIcon sx={{ color: "text.secondary", fontSize: 20 }} />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{ "& .MuiOutlinedInput-root": { borderRadius: "14px" } }}
                 />
-                <Grid item xs={12}>
-                  <div className='note'>
-                    *Suggestion: You can fill in the box describing the size of the art and the time you want to complete the work.
-                  </div>
-                </Grid>
-                {formik.errors.description && (
-                  <Typography variant="body2" color="red">
-                    {formik.errors.description}
-                  </Typography>
-                )}
               </Grid>
 
-              <Grid item xs={6}>
-                <Button
-                  variant="contained"
-                  type="submit"
-                  style={{ marginBottom: '20px', width: '100%' }}
-                >
-                  Submit
-                </Button>
-              </Grid>
-              <Grid item xs={6}>
-                <Button
-                  variant="outlined"
-                  style={{ marginBottom: '20px', width: '100%' }}
-                  onClick={onClose}
-                >
-                  Cancel
-                </Button>
+              <Grid item xs={12}>
+                <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
+                  {onClose && (
+                    <Button
+                      variant="outlined"
+                      fullWidth
+                      size="large"
+                      onClick={onClose}
+                      sx={{
+                        borderRadius: "14px",
+                        py: 1.2,
+                        textTransform: "none",
+                        fontWeight: 600,
+                        borderColor: "rgba(0, 0, 0, 0.2)",
+                        color: "text.primary",
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+
+                  <Button
+                    variant="contained"
+                    fullWidth
+                    size="large"
+                    type="submit"
+                    startIcon={<SendIcon />}
+                    sx={{
+                      borderRadius: "14px",
+                      py: 1.2,
+                      textTransform: "none",
+                      fontWeight: 700,
+                      background: "linear-gradient(45deg, #00b4db, #0083b0)",
+                      color: "#fff",
+                      boxShadow: "0 4px 15px rgba(0, 180, 219, 0.35)",
+                      "&:hover": {
+                        background: "linear-gradient(45deg, #0083b0, #00b4db)",
+                      },
+                    }}
+                  >
+                    Submit Commission
+                  </Button>
+                </Stack>
               </Grid>
             </Grid>
           </form>
-        </Box>
+        </Paper>
+      </Box>
 
-        <Snackbar open={open} autoHideDuration={6000} onClose={handleCloseSnackbar}>
-          <Alert
-            onClose={handleCloseSnackbar}
-            severity={sendCompleted ? "success" : "error"}
-            sx={{ width: '100%' }}
-          >
-            {sendCompleted
-              ? "Your form has been submitted successfully!"
-              : "Sending Form Failed!"}
-          </Alert>
-        </Snackbar>
-      </div>
+      <Snackbar open={open} autoHideDuration={4000} onClose={handleCloseSnackbar}>
+        <Alert
+          onClose={handleCloseSnackbar}
+          severity={sendCompleted ? "success" : "error"}
+          sx={{ width: "100%", borderRadius: "14px", fontWeight: 600 }}
+          variant="filled"
+        >
+          {sendCompleted
+            ? "🎉 Your commission request has been submitted to the artist!"
+            : "Failed to send commission request. Please try again."}
+        </Alert>
+      </Snackbar>
     </>
   );
 }

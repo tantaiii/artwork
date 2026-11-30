@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useContext } from "react";
 import "../css/Chat.css";
 import SendIcon from "@mui/icons-material/Send";
+import ChatIcon from "@mui/icons-material/Chat";
+import CloseIcon from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
@@ -15,6 +17,7 @@ import {
   CircularProgress,
   Dialog,
   Grid,
+  IconButton,
   TextField,
 } from "@mui/material";
 import { useChatPost } from "../API/ChatAPT/POST.tsx";
@@ -23,24 +26,31 @@ import "../css/ArtConfirm.css";
 import axios from "axios";
 
 const getOTPURL = `${process.env.REACT_APP_API_URL}/Account/send-token`;
-const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
+
+const eq = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
+
+const Chat = ({ onClose, chat, chatProfile, message, user, setMessage, initialTargetUser }) => {
   const chatRef = useRef(null);
   const childDialogRef = useRef(null);
-
   const messagesEndRef = useRef(null);
+
+  const [selectedUser, setSelectedUser] = useState(() => {
+    if (initialTargetUser) return initialTargetUser;
+    if (chatProfile && chatProfile.length > 0) return chatProfile[0];
+    return null;
+  });
+
   const [messages, setMessages] = useState(() => {
-    if (!message || !chatProfile || !chatProfile[0]) {
-      return [];
-    }
+    if (!message || !selectedUser) return [];
+    const targetId = selectedUser._id || selectedUser.user_id;
     return message.filter(
       (msg) =>
-        (msg.senderId === user._id || msg.receiverId === user._id) &&
-        (msg.senderId === chatProfile[0]._id ||
-          msg.receiverId === chatProfile[0]._id)
+        (eq(msg.senderId, user?._id) || eq(msg.receiverId, user?._id)) &&
+        (eq(msg.senderId, targetId) || eq(msg.receiverId, targetId))
     );
   });
+
   const [newMessage, setNewMessage] = useState("");
-  const [selectedUser, setSelectedUser] = useState(null);
   const [anchorEl, setAnchorEl] = useState(null);
   const [previewChat, setPreviewChat] = useState(null);
   const { theme } = useContext(ThemeContext);
@@ -54,24 +64,25 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
   const [loading, setLoading] = useState(false);
 
   const { sendMessage } = useChatPost();
-  // Cập nhật selectedUser dựa trên chatProfile
+
+  // Cập nhật selectedUser dựa trên initialTargetUser hoặc chatProfile
   useEffect(() => {
-    if (chatProfile && chatProfile.length > 0) {
+    if (initialTargetUser) {
+      setSelectedUser(initialTargetUser);
+    } else if (!selectedUser && chatProfile && chatProfile.length > 0) {
       setSelectedUser(chatProfile[0]);
-    } else {
-      setSelectedUser(null);
     }
-  }, [chatProfile]);
+  }, [initialTargetUser, chatProfile]);
 
   // Cập nhật messages khi message hoặc selectedUser thay đổi
   useEffect(() => {
     if (selectedUser && message) {
+      const targetId = selectedUser._id || selectedUser.user_id;
       setMessages(
         message.filter(
           (msg) =>
-            (msg.senderId === user._id || msg.receiverId === user._id) &&
-            (msg.senderId === selectedUser._id ||
-              msg.receiverId === selectedUser._id)
+            (eq(msg.senderId, user?._id) || eq(msg.receiverId, user?._id)) &&
+            (eq(msg.senderId, targetId) || eq(msg.receiverId, targetId))
         )
       );
     } else {
@@ -109,10 +120,13 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
   const handleSendMessage = (e) => {
     e.preventDefault();
     if (!newMessage.trim() || !selectedUser) return;
+    const receiverId = selectedUser._id || selectedUser.user_id;
+    if (!receiverId) return;
+
     const newMsg = {
       senderId: user._id,
-      receiverId: selectedUser._id,
-      message: newMessage,
+      receiverId: receiverId,
+      message: newMessage.trim(),
       dateSent: new Date(),
     };
     setMessage((prev) => [...prev, newMsg]);
@@ -122,8 +136,11 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
 
   // Định dạng thời gian
   const formatTimestamp = (timestamp) => {
+    if (!timestamp) return "";
     const date = new Date(timestamp);
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return isNaN(date.getTime())
+      ? ""
+      : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
   // Đóng popover
@@ -134,14 +151,15 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
   const openPopover = Boolean(anchorEl);
 
   // Chuyển đổi người dùng được chọn
-  const handleSwitchSelectedUser = (user) => {
-    setSelectedUser(user);
+  const handleSwitchSelectedUser = (targetUser) => {
+    setSelectedUser(targetUser);
+    const targetId = targetUser?._id || targetUser?.user_id;
     setMessages(
       message
         ? message.filter(
             (msg) =>
-              (msg.senderId === user._id || msg.receiverId === user._id) &&
-              (msg.senderId === user._id || msg.receiverId === user._id)
+              (eq(msg.senderId, user?._id) || eq(msg.receiverId, user?._id)) &&
+              (eq(msg.senderId, targetId) || eq(msg.receiverId, targetId))
           )
         : []
     );
@@ -156,60 +174,55 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
     e.preventDefault();
     const _inputCoin = newMessage;
     if (isNaN(_inputCoin)) {
-      alert("This is not number!");
-    } else {
-      const _coin = Number(_inputCoin);
-      if (_coin > user.coins) {
-        alert("You don't have enough coins!");
-      } else {
-        try {
-          setPreviewOtpInput(true);
-          const headers = {
-            "Content-Type": "application/json",
-          };
+      alert("Vui lòng nhập số!");
+      return;
+    }
+    const _coin = Number(_inputCoin);
+    if (_coin > (user?.coins || 0)) {
+      alert("Bạn không đủ số dư coin!");
+      return;
+    }
 
-          setLoading(true);
-          const response = await axios.post(
-            `${getOTPURL}`,
-            { email: user.email },
-            { headers }
-          ); //GET OTP FROM SERVER
-          setRes(response.data);
-          setLoading(false);
-
-          setPreviewInput((prev) => !prev);
-        } catch (error) {
-          console.error(error);
-          alert("Transfer failed!");
-        }
-      }
+    try {
+      setPreviewOtpInput(true);
+      const headers = { "Content-Type": "application/json" };
+      setLoading(true);
+      const response = await axios.post(
+        `${getOTPURL}`,
+        { email: user.email },
+        { headers }
+      );
+      setRes(response.data);
+      setLoading(false);
+      setPreviewInput(false);
+    } catch (err) {
+      setLoading(false);
+      alert("Lỗi khi gửi mã OTP!");
     }
   };
 
   const handleSubmitOtp = async () => {
-    const _otp = otp;
-    if (_otp.toString().trim() === res.toString().trim()) {
+    if (res && res.token === otp) {
       try {
         const _objectMoneyTransfer = {
-          transferId: 0,
-          sender_id: user._id,
-          receiver_id: selectedUser._id,
-          amount: Number(newMessage),
-          transferDate: null,
+          senderID: user._id,
+          receiverID: selectedUser._id || selectedUser.user_id,
+          dateCreated: new Date().toISOString(),
+          coins: Number(newMessage),
         };
-        const response = await saveNewMoneyTransfer(_objectMoneyTransfer);
+        await saveNewMoneyTransfer(_objectMoneyTransfer);
         setDialogSuccess(true);
-
         setTimeout(() => {
           setDialogSuccess(false);
           setPreviewOtpInput(false);
           setOtp("");
+          setNewMessage("");
         }, 2000);
       } catch (error) {
         console.error(error);
       }
     } else {
-      alert("Wrong OTP!");
+      alert("Mã OTP không chính xác!");
     }
   };
 
@@ -221,13 +234,16 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
         top: "50%",
         left: "50%",
         transform: "translate(-50%, -50%)",
-        width: "70%",
+        width: { xs: "95%", sm: "85%", md: "75%", lg: "65%" },
         height: "80%",
-        boxShadow: 3,
-        borderRadius: 2,
+        maxHeight: "750px",
+        boxShadow: "0 25px 60px rgba(0, 0, 0, 0.35)",
+        borderRadius: "24px",
         color: theme.color,
-        backgroundColor: theme.backgroundColor,
+        backgroundColor: theme.backgroundColor || "#ffffff",
         display: "flex",
+        overflow: "hidden",
+        border: "1px solid rgba(0, 0, 0, 0.08)",
       }}
     >
       <Backdrop
@@ -236,129 +252,190 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
       >
         <CircularProgress color="inherit" />
       </Backdrop>
-      {/* Danh sách người dùng */}
-      <Box sx={{ width: "200px", borderRight: "1px solid #ccc" }}>
-        {chatProfile && chatProfile.length > 0 ? (
-          <List>
-            {chatProfile.map((user, index) => (
-              <ListItem
-                key={index}
-                onClick={() => handleSwitchSelectedUser(user)}
-                sx={{
-                  border: "1px solid transparent",
-                  "&:hover": {
-                    borderColor: theme.backgroundColor3,
-                    borderRadius: "20px",
-                    color: theme.color2,
-                    cursor: "pointer",
-                  },
-                  padding: 1,
-                }}
-              >
-                <img
-                  src={user.profilePicture}
-                  alt={user.lastName}
-                  className="user-avatar"
-                  style={{ width: 40, height: 40, borderRadius: "50%" }}
-                />
-                <Box sx={{ ml: 1 }}>
-                  <Typography variant="body2">
-                    {user.firstName} {user.lastName}
-                  </Typography>
-                </Box>
-              </ListItem>
-            ))}
-          </List>
-        ) : (
-          <Typography>Không có người dùng nào</Typography>
-        )}
+
+      {/* Danh sách người dùng (Cột trái) */}
+      <Box
+        sx={{
+          width: { xs: "120px", sm: "220px", md: "260px" },
+          borderRight: "1px solid rgba(0, 0, 0, 0.08)",
+          display: "flex",
+          flexDirection: "column",
+          backgroundColor: "rgba(0, 0, 0, 0.02)",
+        }}
+      >
+        <Box sx={{ p: 2, borderBottom: "1px solid rgba(0, 0, 0, 0.06)" }}>
+          <Typography variant="subtitle1" fontWeight="800">
+            Trò chuyện
+          </Typography>
+        </Box>
+
+        <Box sx={{ flexGrow: 1, overflowY: "auto", p: 1 }}>
+          {chatProfile && chatProfile.length > 0 ? (
+            <List disablePadding>
+              {chatProfile.map((u, index) => {
+                const uId = u._id || u.user_id;
+                const isSelected = selectedUser && eq(selectedUser._id || selectedUser.user_id, uId);
+                const fullName =
+                  `${u.firstName || u.first_name || ""} ${u.lastName || u.last_name || ""}`.trim() ||
+                  u.userName ||
+                  "Nghệ sĩ";
+                const avatar = u.profilePicture || u.profile_picture || "/images/ava.jpg";
+
+                return (
+                  <ListItem
+                    key={uId || index}
+                    onClick={() => handleSwitchSelectedUser(u)}
+                    sx={{
+                      borderRadius: "14px",
+                      mb: 0.8,
+                      backgroundColor: isSelected ? "rgba(0, 180, 219, 0.15)" : "transparent",
+                      border: isSelected ? "1px solid rgba(0, 180, 219, 0.3)" : "1px solid transparent",
+                      transition: "all 0.2s ease",
+                      cursor: "pointer",
+                      "&:hover": {
+                        backgroundColor: isSelected ? "rgba(0, 180, 219, 0.2)" : "rgba(0, 0, 0, 0.04)",
+                      },
+                      p: 1,
+                    }}
+                  >
+                    <Avatar
+                      src={avatar}
+                      alt={fullName}
+                      sx={{ width: 42, height: 42, flexShrink: 0 }}
+                    />
+                    <Box sx={{ ml: 1.5, overflow: "hidden", display: { xs: "none", sm: "block" } }}>
+                      <Typography
+                        variant="body2"
+                        fontWeight={isSelected ? 700 : 600}
+                        color={isSelected ? "#0083b0" : "inherit"}
+                        noWrap
+                      >
+                        {fullName}
+                      </Typography>
+                    </Box>
+                  </ListItem>
+                );
+              })}
+            </List>
+          ) : (
+            <Box sx={{ p: 2, textAlign: "center" }}>
+              <Typography variant="body2" color="text.secondary">
+                Chưa có cuộc trò chuyện nào
+              </Typography>
+            </Box>
+          )}
+        </Box>
       </Box>
 
-      {/* Giao diện chat */}
+      {/* Giao diện chat (Cột phải) */}
       {selectedUser ? (
-        <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column" }}>
+        <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", height: "100%" }}>
+          {/* Header người đang chat */}
           <Box
             sx={{
               display: "flex",
               alignItems: "center",
-              p: 1,
-              borderBottom: "1px solid #ccc",
+              p: 2,
+              borderBottom: "1px solid rgba(0, 0, 0, 0.08)",
+              backgroundColor: "rgba(255, 255, 255, 0.5)",
+              backdropFilter: "blur(10px)",
             }}
           >
-            <img
-              src={selectedUser.profilePicture}
+            <Avatar
+              src={selectedUser.profilePicture || selectedUser.profile_picture || "/images/ava.jpg"}
               alt={selectedUser.lastName}
-              className="user-avatar"
-              style={{ width: 40, height: 40, borderRadius: "50%" }}
+              sx={{ width: 42, height: 42, mr: 1.5 }}
             />
-            <Box sx={{ ml: 1 }}>
-              <Typography variant="subtitle1">
-                {selectedUser.firstName} {selectedUser.lastName}
-              </Typography>
-              <Typography variant="caption">
-                Coins: {selectedUser.coins}
+            <Box>
+              <Typography variant="subtitle1" fontWeight="700">
+                {`${selectedUser.firstName || selectedUser.first_name || ""} ${selectedUser.lastName || selectedUser.last_name || ""}`.trim() ||
+                  selectedUser.userName ||
+                  "Nghệ sĩ"}
               </Typography>
             </Box>
             <Box sx={{ marginLeft: "auto" }}>
-              <Button
-                onClick={onClose}
-                style={{
-                  background: "none",
-                  border: "none",
-                  fontSize: "20px",
-                  cursor: "pointer",
-                }}
-              >
-                ×
-              </Button>
+              <IconButton onClick={onClose} size="small" sx={{ color: "text.secondary" }}>
+                <CloseIcon />
+              </IconButton>
             </Box>
           </Box>
 
+          {/* Vùng tin nhắn */}
           <Box
             sx={{
               flexGrow: 1,
               overflowY: "auto",
-              p: 1,
+              p: 2.5,
               scrollBehavior: "smooth",
+              display: "flex",
+              flexDirection: "column",
             }}
           >
-            {messages.map((message, index) => (
-              <Box
-                key={index}
-                sx={{
-                  mb: 1,
-                  textAlign: message.senderId === user._id ? "right" : "left",
-                }}
-              >
-                <Box
-                  sx={{
-                    display: "inline-block",
-                    p: 1,
-                    bgcolor:
-                      message.senderId === user._id
-                        ? "primary.main"
-                        : "grey.300",
-                    color: message.senderId === user._id ? "white" : "black",
-                    borderRadius: 1,
-                    maxWidth: "80%",
-                  }}
-                >
-                  {message.message}
-                </Box>
-                <Typography variant="caption" sx={{ marginLeft: "4.8px" }}>
-                  {formatTimestamp(message.dateSent)}
+            {messages.length === 0 ? (
+              <Box sx={{ m: "auto", textAlign: "center", opacity: 0.6 }}>
+                <ChatIcon sx={{ fontSize: 48, color: "text.disabled", mb: 1 }} />
+                <Typography variant="body2" color="text.secondary">
+                  Hãy gửi lời chào để bắt đầu cuộc trò chuyện!
                 </Typography>
               </Box>
-            ))}
+            ) : (
+              messages.map((msg, index) => {
+                const isMyMsg = eq(msg.senderId, user?._id);
+
+                return (
+                  <Box
+                    key={index}
+                    sx={{
+                      mb: 1.5,
+                      alignSelf: isMyMsg ? "flex-end" : "flex-start",
+                      maxWidth: "75%",
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        p: 1.5,
+                        borderRadius: isMyMsg ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
+                        background: isMyMsg
+                          ? "linear-gradient(135deg, #00b4db, #0083b0)"
+                          : "rgba(0, 0, 0, 0.06)",
+                        color: isMyMsg ? "#ffffff" : "inherit",
+                        boxShadow: isMyMsg ? "0 4px 12px rgba(0, 180, 219, 0.25)" : "none",
+                        wordBreak: "break-word",
+                      }}
+                    >
+                      <Typography variant="body2" sx={{ lineHeight: 1.5 }}>
+                        {msg.message}
+                      </Typography>
+                    </Box>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        display: "block",
+                        textAlign: isMyMsg ? "right" : "left",
+                        color: "text.secondary",
+                        fontSize: "0.72rem",
+                        mt: 0.3,
+                        px: 0.5,
+                      }}
+                    >
+                      {formatTimestamp(msg.dateSent)}
+                    </Typography>
+                  </Box>
+                );
+              })
+            )}
             <div ref={messagesEndRef} />
           </Box>
 
+          {/* Khung nhập tin nhắn */}
           <Box
             component="form"
             sx={{
               display: "flex",
-              p: 1,
-              borderTop: "1px solid #ccc",
+              alignItems: "center",
+              p: 1.5,
+              borderTop: "1px solid rgba(0, 0, 0, 0.08)",
+              backgroundColor: "rgba(255, 255, 255, 0.6)",
             }}
             onSubmit={previewInput ? handleSendCoin : handleSendMessage}
           >
@@ -367,32 +444,20 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
                 <Avatar
                   alt="Coins"
                   src="/icons/coin.gif"
-                  sx={{
-                    bgcolor: "transparent",
-                  }}
+                  sx={{ bgcolor: "transparent" }}
                 />
               }
               onClick={handlePreviewInputSendCoint}
-              label={previewInput ? "chat" : "send"}
+              label={previewInput ? "Chat" : "Tặng Coin"}
               variant="outlined"
               sx={{
-                "& .MuiChip-avatar": {
-                  bgcolor: "transparent !important",
-                },
-                marginRight: "10px",
-                "& .MuiChip-label": {
-                  color: theme.color5,
-                  fontWeight: "normal",
-                  fontSize: "1rem",
-                  transition: theme.transition,
-                },
-                transition: "padding 0.3s ease",
-                "&:hover": {
-                  padding: "3.2px",
-                  cursor: "pointer",
-                },
+                mr: 1.5,
+                borderRadius: "14px",
+                fontWeight: 600,
+                cursor: "pointer",
+                borderColor: previewInput ? "#cd05f5" : "rgba(0, 0, 0, 0.15)",
+                color: previewInput ? "#cd05f5" : "inherit",
               }}
-              color="secondary"
             />
 
             <input
@@ -400,51 +465,70 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               placeholder={
-                previewInput ? "Input coins..." : "Input the message..."
+                previewInput ? "Nhập số coin muốn gửi tặng..." : "Nhập tin nhắn..."
               }
               style={{
                 flexGrow: 1,
-                padding: "8px",
-                border: "1px solid #ccc",
-                borderRadius: "4px",
-                outline: "2px solid transparent",
-                transition:
-                  "outline 0.3s ease-in-out, border-color 0.3s ease-in-out",
+                padding: "12px 16px",
+                border: "1px solid rgba(0, 0, 0, 0.12)",
+                borderRadius: "14px",
+                outline: "none",
+                fontSize: "0.95rem",
+                backgroundColor: "rgba(255, 255, 255, 0.8)",
+                transition: "border-color 0.2s ease",
               }}
               onFocus={(e) => {
-                e.target.style.borderColor = previewInput ? "#cd05f5" : "cyan";
-                e.target.style.outline = previewInput
-                  ? "2px solid #cd05f5"
-                  : "2px solid cyan";
+                e.target.style.borderColor = previewInput ? "#cd05f5" : "#00b4db";
               }}
               onBlur={(e) => {
-                e.target.style.borderColor = "#ccc";
-                e.target.style.outline = "2px solid transparent";
+                e.target.style.borderColor = "rgba(0, 0, 0, 0.12)";
               }}
             />
 
-            <Button
+            <IconButton
               type="submit"
-              style={{
-                marginLeft: "8px",
-                display: "flex",
-                alignItems: "center",
-                cursor: "pointer",
-                border: "none",
-                background: "none",
+              disabled={!newMessage.trim()}
+              sx={{
+                ml: 1,
+                width: 44,
+                height: 44,
+                background: newMessage.trim()
+                  ? "linear-gradient(135deg, #00b4db, #0083b0)"
+                  : "rgba(0, 0, 0, 0.08)",
+                color: "#ffffff",
+                transition: "all 0.2s ease",
+                "&:hover": {
+                  background: newMessage.trim()
+                    ? "linear-gradient(135deg, #0083b0, #00b4db)"
+                    : "rgba(0, 0, 0, 0.12)",
+                },
               }}
             >
-              <SendIcon
-                sx={{
-                  color: previewInput ? "#cd05f5" : "cyan",
-                  transition: "0.3s ease-in-out, border-color 0.3s ease-in-out",
-                }}
-              />
-            </Button>
+              <SendIcon sx={{ fontSize: 20 }} />
+            </IconButton>
           </Box>
         </Box>
       ) : (
-        <Typography>Không có cuộc trò chuyện nào được chọn</Typography>
+        <Box
+          sx={{
+            flexGrow: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            p: 4,
+            textAlign: "center",
+          }}
+        >
+          <Box>
+            <ChatIcon sx={{ fontSize: 60, color: "text.disabled", mb: 2 }} />
+            <Typography variant="h6" fontWeight="700" color="text.secondary" gutterBottom>
+              Chưa chọn cuộc trò chuyện
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Hãy chọn một người từ danh sách bên trái hoặc bấm "Nhắn tin" trên trang cá nhân của nghệ sĩ để bắt đầu!
+            </Typography>
+          </Box>
+        </Box>
       )}
 
       {/* Popover xem trước */}
@@ -475,51 +559,37 @@ const Chat = ({ onClose, chat, chatProfile, message, user, setMessage }) => {
           }
         >
           {dialogSuccess ? (
-            <h2>Money trasnfer successfully!</h2>
+            <h2>Chuyển coin thành công!</h2>
           ) : (
             <>
-              <h2>OTP sent to your email!</h2>
+              <h2>Mã OTP đã được gửi đến email của bạn!</h2>
               <Grid>
                 <TextField
                   id="outlined-basic"
-                  label="Enter OTP"
+                  label="Nhập mã OTP"
                   variant="outlined"
                   onChange={(e) => setOtp(e.target.value)}
-                  placeholder="Enter OTP"
-                  InputLabelProps={{
-                    style: { color: "white" },
-                  }}
-                  InputProps={{
-                    style: { color: "white" },
-                  }}
+                  placeholder="Nhập mã OTP"
+                  InputLabelProps={{ style: { color: "white" } }}
+                  InputProps={{ style: { color: "white" } }}
                   sx={{
                     "& .MuiOutlinedInput-root": {
-                      "& fieldset": {
-                        borderColor: "white",
-                      },
-                      "&:hover fieldset": {
-                        borderColor: "white",
-                      },
-                      "&.Mui-focused fieldset": {
-                        borderColor: "white",
-                      },
-                      "& input::placeholder": {
-                        color: "white",
-                      },
+                      "& fieldset": { borderColor: "white" },
+                      "&:hover fieldset": { borderColor: "white" },
+                      "&.Mui-focused fieldset": { borderColor: "white" },
+                      "& input::placeholder": { color: "white" },
                     },
-                    "& .MuiInputLabel-root.Mui-focused": {
-                      color: "white",
-                    },
+                    "& .MuiInputLabel-root.Mui-focused": { color: "white" },
                   }}
                 />
               </Grid>
-              <Grid>
+              <Grid sx={{ mt: 2 }}>
                 <Button
                   onClick={() => handleSubmitOtp()}
                   variant="outlined"
                   color="inherit"
                 >
-                  Send!
+                  Xác nhận chuyển
                 </Button>
               </Grid>
             </>
